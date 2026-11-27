@@ -1,0 +1,19 @@
+<launch>
+  <!-- 奥比中光 Astra Pro + RTAB-Map 室内二维占据栅格建图 Launch 配置 (成员 A 维护) -->
+  <!-- 前置启动: roslaunch astra_camera astra_pro.launch -->
+
+  <include file="$(find rtabmap_ros)/launch/rtabmap.launch">
+    <arg name="rtabmap_args"       value="--delete_db_on_start"/>
+    <arg name="rgb_topic"          value="/camera/color/image_raw"/>
+    <arg name="depth_topic"        value="/camera/depth/image_raw"/>
+    <arg name="camera_info_topic"  value="/camera/color/camera_info"/>
+    <arg name="approx_sync"        value="true"/>
+
+    <!-- 开启深度点云投影生成高精度 2D 占据栅格地图 -->
+    <param name="Grid/FromDepth"         type="string" value="true"/>
+    <param name="Grid/CellSize"          type="string" value="0.05"/>
+    <param name="Grid/MaxGroundHeight"   type="string" value="0.12"/>
+    <param name="Grid/MaxObstacleHeight" type="string" value="1.80"/>
+    <param name="Grid/RangeMax"          type="string" value="4.0"/>
+  </include>
+</launch>

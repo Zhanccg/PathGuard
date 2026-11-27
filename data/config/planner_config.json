@@ -1,8 +1,0 @@
-{
-  "random_seed": 42,
-  "probability_model": "independent_edges",
-  "cost_metric": "distance_m",
-  "algorithm": "reliable",
-  "max_candidate_paths": 10,
-  "alpha": 1.5
-}

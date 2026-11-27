@@ -1,4 +1,34 @@
-/build/
-/out/
+# Build artifacts
+build/
+out/
+cmake-build-*/
 CMakeUserPresets.json
 *.user
+*.autosave
+
+# Visual Studio / Qt Creator / VS Code
+.vs/
+.vscode/
+*.pro.user*
+*.qbs.user*
+compile_commands.json
+
+# HarmonyOS DevEco Studio
+04_harmony_blind_app/.hvigor/
+04_harmony_blind_app/oh_modules/
+04_harmony_blind_app/**/oh_modules/
+04_harmony_blind_app/**/build/
+04_harmony_blind_app/.idea/
+local.properties
+
+# Hi3861 / OpenHarmony build outputs
+02_cane_firmware_hi3861/out/
+*.bin
+*.elf
+*.map
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
