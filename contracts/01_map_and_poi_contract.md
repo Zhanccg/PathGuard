@@ -1,30 +1,31 @@
-# 接口契约一：离线地图与语义 POI 资产规范（01_map_and_poi_contract）
+# 接口契约一：SLAM 二维栅格地图与语义 POI 规范（01_map_and_poi_contract）
 
-> **生产方**：成员 A（`01_slam_mapping`）  
-> **消费方**：成员 B（地图与膨胀层加载）、成员 C（大屏底图与选点菜单加载）、成员 D（鸿蒙端目的地按钮列表同步）
+> **生产方**：成员 1（`01_slam_and_algo/slam_rtabmap/`，Astra Pro + RTAB-Map 离线建图）  
+> **消费方**：成员 1（C++ 地图加载与 A* 规划）、成员 3（Qt 大屏加载渲染底图并中转给手机）、成员 4（鸿蒙端同步显示底图与目的地按钮）
 
 ---
 
-## 一、 单个场景地图资产包三件套
+## 一、 地图资产三件套文件清单
 
-每个建图完成的室内场地，必须在 `01_slam_mapping/maps/<scene_name>/`（或同名文件前缀）下提供以下 **3 个配套文件**：
+成员 1 每扫描完一个室内场地，在 `01_slam_and_algo/slam_rtabmap/maps/` 下交付同名三件套：
 
 1. `<scene_name>.pgm` —— 标准 ROS 二维占据栅格灰度图
-2. `<scene_name>.yaml` —— 栅格比例尺、原点与占据判别阈值元数据
-3. `<scene_name>_pois.json` —— 盲人导航默认起点、初始校准朝向及无障碍目的地列表
+2. `<scene_name>.yaml` —— 比例尺 `resolution`、原点 `origin` 与占据阈值配置文件
+3. `<scene_name>_pois.json` —— 默认起点标定坐标及盲人可选目的地（POI）列表
+
+*(仓库已预置 `corridor_demo.{pgm,yaml,_pois.json}` 标准 L 型走廊地图，成员 3、成员 4 现在即可直接读取联调！)*
 
 ---
 
-## 二、 文件格式详细约定
+## 二、 格式详细定义
 
-### 1. `<scene_name>.pgm`（便携式灰度图像）
-- 支持二进制 `P5`（ROS `map_saver` 默认输出）及 ASCII `P2` 格式，最大灰度值 `255`，单通道 `8-bit uint8`。
-- 像素灰度值物理语义（按 ROS `negate: 0` 标准）：
-  - `pixel >= 250`（典型值 `254` 白色）：**自由可通行区（Free）**；
-  - `pixel <= 50`（典型值 `0` 黑色）：**静态墙体/柱子障碍物（Occupied）**；
-  - `其余中间值`（典型值 `205` 灰色）：**未扫描未知区域（Unknown，规划器默认按不可通行处理以保安全）**。
+### 1. `<scene_name>.pgm` 像素灰度语义
+- 单通道 8-bit 灰度图（支持二进制 `P5` 与文本 `P2` 格式）：
+  - **白色可通行区（Free）**：像素值 `>= 250`（RTAB-Map 默认输出 `254`）；
+  - **黑色墙体静态障碍（Occupied）**：像素值 `<= 50`（默认输出 `0`）；
+  - **灰色未知区（Unknown）**：中间灰度值（默认输出 `205`，A* 规划器按不可通行处理以保证盲人安全）。
 
-### 2. `<scene_name>.yaml`（ROS 标准地图描述文件）
+### 2. `<scene_name>.yaml` 标准字段
 ```yaml
 image: corridor_demo.pgm
 resolution: 0.050000
@@ -33,15 +34,8 @@ negate: 0
 occupied_thresh: 0.65
 free_thresh: 0.196
 ```
-- **解析规则（成员 B 实现 `PgmYamlLoader` 时注意）**：
-  - `image`：相对于该 `.yaml` 文件所在目录的 `.pgm` 文件名；
-  - `resolution`：每像素代表的物理边长（单位：**米/像素**，建议固定为 `0.05`，即 $5\text{cm}$）；
-  - `origin`：`[origin_x_m, origin_y_m, origin_yaw_rad]`，固定取第 0、1 项作为地图左下角的世界物理坐标，`origin_yaw_rad` 建图导出时保持 `0.0`。
-  - 占据概率换算公式：`occ = (255 - pixel) / 255.0`；当 `occ >= occupied_thresh` 判为静态障碍物，当 `occ <= free_thresh` 判为自由可通行区，中间区间判为未知区。
 
-### 3. `<scene_name>_pois.json`（无障碍语义兴趣点与默认起点配置）
-为了让盲人用户无需理解坐标，直接点击鸿蒙手机上的“去 302 教室”、“去电梯口”即可发起导航，同时支持一键校准起点朝向，规定如下 JSON Schema：
-
+### 3. `<scene_name>_pois.json` 标准格式
 ```json
 {
   "scene_id": "corridor_demo",
@@ -51,7 +45,7 @@ free_thresh: 0.196
     "x_m": 1.50,
     "y_m": 1.50,
     "init_yaw_deg": 0.0,
-    "description": "走廊西侧入口起点标定垫（面向正东走廊直道）"
+    "description": "走廊西侧入口起点（面向正东直道）"
   },
   "pois": [
     {
@@ -68,20 +62,16 @@ free_thresh: 0.196
       "category": "room",
       "x_m": 13.50,
       "y_m": 6.50,
-      "voice_hint": "已抵达302软件实验室门前，门在您的右侧"
-    },
-    {
-      "id": "poi_restroom",
-      "name": "无障碍洗手间",
-      "category": "restroom",
-      "x_m": 13.50,
-      "y_m": 1.50,
-      "voice_hint": "前方抵达走廊拐角无障碍洗手间"
+      "voice_hint": "已抵达302软件实验室门前"
     }
   ]
 }
 ```
 
-### 4. 验收要求（成员 A 交付检查清单）
-- [ ] `default_start` 和所有 `pois` 的 `(x_m, y_m)` 落在自由可通行白色像素内，且距离最近黑色障碍墙面 **不少于 `0.40m`**（否则会被膨胀层判定为起点/终点处于碰撞区而无法规划！）。
-- [ ] 赛前建图时滤除地面噪点（`Grid/MaxGroundHeight: 0.12`），确保走廊内部无散落孤立黑点。
+---
+
+## 三、 跨端底图自动同步约定（成员 3 $\rightarrow$ 成员 4 省心技巧）
+
+为了让成员 4 的鸿蒙 App 无需手动往手机里拷贝 `.pgm` 文件就能同步显示同一张 2D 栅格地图：
+- **成员 3（Qt 中转端）**：加载 `map.pgm` 生成 `QImage` 后，将其编码为 PNG 格式的 Base64 字符串（一张 $320 \times 200$ 的三色栅格 PNG 仅约 **`2 KB ~ 5 KB`**！），放入 WebSocket 首包 `scene_meta.mapPngBase64` 发送给鸿蒙端。
+- **成员 4（鸿蒙端）**：收到 `scene_meta` 后直接用鸿蒙 `Image("data:image/png;base64," + frame.mapPngBase64)` 作为底层背景，再在上方 `Canvas` 叠加绘制路线和障碍物即可！

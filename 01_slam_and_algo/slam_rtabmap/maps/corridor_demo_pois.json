@@ -1,0 +1,37 @@
+{
+  "scene_id": "corridor_demo",
+  "scene_name": "实验楼三层L型走廊演示区",
+  "map_yaml": "corridor_demo.yaml",
+  "default_start": {
+    "x_m": 1.50,
+    "y_m": 1.50,
+    "init_yaw_deg": 0.0,
+    "description": "走廊西侧入口起点（面向正东直道）"
+  },
+  "pois": [
+    {
+      "id": "poi_elevator",
+      "name": "无障碍电梯口",
+      "category": "facility",
+      "x_m": 8.50,
+      "y_m": 1.50,
+      "voice_hint": "无障碍电梯口位于走廊中段南侧"
+    },
+    {
+      "id": "poi_room_302",
+      "name": "302软件实验室",
+      "category": "room",
+      "x_m": 13.50,
+      "y_m": 6.50,
+      "voice_hint": "已抵达302软件实验室门前"
+    },
+    {
+      "id": "poi_restroom",
+      "name": "无障碍洗手间",
+      "category": "restroom",
+      "x_m": 13.50,
+      "y_m": 1.50,
+      "voice_hint": "前方抵达走廊拐角无障碍洗手间"
+    }
+  ]
+}

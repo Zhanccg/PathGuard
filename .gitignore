@@ -22,7 +22,7 @@ compile_commands.json
 local.properties
 
 # Hi3861 / OpenHarmony build outputs
-02_cane_firmware_hi3861/out/
+02_hi3861_radar_cane/out/
 *.bin
 *.elf
 *.map

@@ -1,0 +1,15 @@
+static_library("pathguard_cane_app") {
+    sources = [
+        "src/cane_main_app.c",
+        "src/ms60_radar_driver.c",
+        "src/jy61p_driver.c",
+        "src/wifi_udp_client.c",
+    ]
+    include_dirs = [
+        "include",
+        "//utils/native/lite/include",
+        "//kernel/liteos_m/components/cmsis/2.0",
+        "//base/iot_hardware/peripheral/interfaces/kits",
+        "//foundation/communication/wifi_lite/interfaces/wifiservice",
+    ]
+}
