@@ -1,0 +1,113 @@
+{
+  "arch": "v5_multiscale_bigru",
+  "activities": [
+    "walk",
+    "slow_walk",
+    "short_step",
+    "turn",
+    "stop",
+    "shake",
+    "start_stop"
+  ],
+  "window_len": 50,
+  "input_shape": [
+    1,
+    6,
+    50
+  ],
+  "channel_order": [
+    "ax_g",
+    "ay_g",
+    "az_g",
+    "gx_rad_s",
+    "gy_rad_s",
+    "gz_rad_s"
+  ],
+  "channel_mean": [
+    0.0003193183511029929,
+    -0.00015656686446163803,
+    1.006613850593567,
+    0.00048227631486952305,
+    0.0038483026437461376,
+    -0.002050883835181594
+  ],
+  "channel_std": [
+    0.07801131904125214,
+    0.08537095785140991,
+    0.09058937430381775,
+    0.17520888149738312,
+    0.16701486706733704,
+    0.40578755736351013
+  ],
+  "torchscript_file": "gait_model_scripted.pt",
+  "torchscript_max_diff": 0.0,
+  "onnx_file": "gait_model.onnx",
+  "onnx_opset": 14,
+  "onnx_size_kb": 845.89,
+  "onnx_checker_passed": true,
+  "onnx_status": "verified (gait_model.onnx, opset=14, ort=1.23.2, B1_diff=1.43e-06, B8_diff=2.38e-06)",
+  "onnx_max_diff": 1.430511474609375e-06,
+  "onnx_dynamic_batch_max_diff": 2.384185791015625e-06,
+  "onnxruntime_version": "1.23.2",
+  "inference_latency_benchmark": {
+    "pytorch_cpu": {
+      "p50_ms": 2.366,
+      "p95_ms": 3.184,
+      "p99_ms": 3.328
+    },
+    "torchscript_cpu": {
+      "p50_ms": 2.026,
+      "p95_ms": 2.795,
+      "p99_ms": 2.932
+    },
+    "onnxruntime_cpu_1thread": {
+      "p50_ms": 0.281,
+      "p95_ms": 0.304,
+      "p99_ms": 0.349
+    },
+    "onnxruntime_cpu_default": {
+      "p50_ms": 0.337,
+      "p95_ms": 0.416,
+      "p99_ms": 0.484
+    }
+  },
+  "data_source": "SYNTHETIC_SANITY_ONLY (非真实JY61P实测数据)",
+  "target_hz": 50.0,
+  "stride_len": 5,
+  "tail_frames": 5,
+  "use_gravity_alignment": true,
+  "causal_lowpass_hz": 18.0,
+  "step_prob_threshold": 0.5,
+  "min_step_interval_sec": 0.26,
+  "short_step_interval_sec": 0.21,
+  "eval_protocol": "strict_3way_loso_blind_test",
+  "loso_macro_f1": 0.8175,
+  "loso_matched_step_f1_active": 0.9983,
+  "loso_full_session_step_mape_pct": 4.18,
+  "loso_active_region_step_mape_pct": 0.33,
+  "deployment_info": {
+    "deployment_train_subjects": [
+      "S01",
+      "S02",
+      "S03",
+      "S04"
+    ],
+    "deployment_val_strategy": "guarded_session_tail_15pct",
+    "deployment_holdout_subject": null,
+    "deployment_val_macro_f1": 0.8692,
+    "deployment_val_step_f1": 0.9939
+  },
+  "onnx_streaming_replay_parity": {
+    "csv_file": "sample_S01_walk_100hz.csv",
+    "raw_rows": 2400,
+    "total_windows": 231,
+    "activity_agreement_pct": 100.0,
+    "step_event_agreement_pct": 100.0,
+    "ts_total_steps": 43,
+    "ort_total_steps": 43,
+    "max_confidence_diff": 0.0,
+    "max_step_prob_diff": 0.0,
+    "ts_online_p95_ms": 3.169,
+    "ort_online_p95_ms": 0.62
+  }
+}

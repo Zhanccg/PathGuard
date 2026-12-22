@@ -13,6 +13,27 @@ CMakeUserPresets.json
 *.qbs.user*
 compile_commands.json
 
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# SLAM heavy raw databases, point clouds, rosbag & nested upstream clones
+*.db
+*.ply
+*.bag
+*.mcap
+01_slam_and_algo/slam_rtabmap/rtabmap/
+01_slam_and_algo/slam_rtabmap/rtabmap_ros/
+01_slam_and_algo/slam_rtabmap/maps/main.cpp
+
+# Gait training raw datasets & heavy experiment outputs
+# (Lightweight Qt integration ONNX demo lives in onnx_demo_bundle/)
+01_slam_and_algo/gait_recognition/data/
+01_slam_and_algo/gait_recognition/outputs/
+
 # HarmonyOS DevEco Studio
 04_harmony_blind_app/.hvigor/
 04_harmony_blind_app/oh_modules/

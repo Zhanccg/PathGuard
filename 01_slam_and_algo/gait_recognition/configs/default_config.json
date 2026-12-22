@@ -1,0 +1,54 @@
+{
+  "target_hz": 50.0,
+  "window_sec": 1.0,
+  "stride_sec": 0.1,
+  "step_event_tail_sec": 0.1,
+  "feature_channels": 6,
+  "use_gravity_alignment": true,
+  "causal_lowpass_hz": 18.0,
+  "max_interp_gap_ms": 200.0,
+  "reboot_jump_ms": 100.0,
+  "step_heatmap_sigma_frames": 1.5,
+  "step_match_tolerance_ms": 150.0,
+  "training": {
+    "seed": 42,
+    "epochs": 30,
+    "batch_size": 64,
+    "lr": 0.0015,
+    "weight_decay": 0.0001,
+    "dropout": 0.25,
+    "label_smoothing": 0.05,
+    "step_loss_weight": 1.8,
+    "step_pos_weight": 3.5,
+    "heatmap_loss_weight": 2.2,
+    "early_stop_patience": 8
+  },
+  "augmentation": {
+    "enabled": true,
+    "yaw_rotation_deg": 180.0,
+    "tilt_jitter_deg": 10.0,
+    "time_scale_min": 0.90,
+    "time_scale_max": 1.10,
+    "accel_noise_std": 0.03,
+    "gyro_noise_std": 0.04,
+    "accel_bias_std": 0.04,
+    "gyro_bias_std": 0.03,
+    "channel_drop_prob": 0.05
+  },
+  "inference": {
+    "step_prob_threshold": 0.50,
+    "min_step_interval_sec": 0.26,
+    "short_step_interval_sec": 0.21,
+    "default_step_length_m": 0.60,
+    "suppress_step_activities": ["stop", "shake"]
+  },
+  "collection_targets_per_subject": {
+    "walk": {"unit": "steps", "target": 500},
+    "slow_walk": {"unit": "steps", "target": 300},
+    "short_step": {"unit": "steps", "target": 300},
+    "turn": {"unit": "events", "target": 50},
+    "stop": {"unit": "seconds", "target": 300},
+    "shake": {"unit": "seconds", "target": 300},
+    "start_stop": {"unit": "events", "target": 50}
+  }
+}

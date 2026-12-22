@@ -39,6 +39,11 @@ public:
     virtual LocalizationOutput update(const ImuSample& imu,
                                       const RadarSample& radar,
                                       const IGridMapEngine& map) = 0;
+    /** 深度学习步态模型驱动更新接口（需配置 step_source = StepInputSource::DeepLearningGait） */
+    virtual LocalizationOutput updateWithGait(const ImuSample& imu,
+                                              const RadarSample& radar,
+                                              const GaitModelOutput& gait,
+                                              const IGridMapEngine& map) = 0;
     virtual PoseEstimate currentPose() const = 0;
 };
 

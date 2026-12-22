@@ -1,0 +1,50 @@
+# PathGuard 步态识别与计步深度学习模型（`gait_recognition`）
+
+面向《大模型驱动的辅助出行解决方案》的 **腰部 JY61P 六轴 IMU 多任务步态识别与增量计步工程**，覆盖从 **数据采集 → 严格数据质检 → 离线/在线统一因果预处理 → V1~V5 对比与 A~F 结构消融 → 严格三划分 LOSO 盲测验证 → 全量重训部署导出与 100ms 实时滑窗推理** 的完整闭环。
+
+## 一、核心工程严谨性保障
+
+1. **离线训练与实时推理位级一致（`CausalImuPreprocessor`）**：训练与部署共用同一套流式因果预处理链（时间戳单调校验 → 统一 `50Hz` 流式线性重采样 → 四元数 Heading-Free 重力对齐 → 4 阶因果 Butterworth SOS `18Hz` 低通滤波），彻底消除 `filtfilt` 未来信息泄漏以及 `200Hz` 串口输入导致窗口缩短的隐患。
+2. **严格零泄漏三划分 LOSO（Train / Val / Blind-Test）**：每一折由独立验证受试者负责早停与选模，测试受试者**全程零参与**归一化统计与参数选择；最终部署模型由 `train_final_deployment_model()` 在完整训练池重训导出（禁止挑选单折最优权重直接部署），并支持 `--holdout-subject` 留出独立验收受试者。
+3. **非重叠尾端标签 + 双口径诚实计步评估**：强制 `step_event_tail_sec == stride_sec == 0.10s`（`5` 帧 @ `50Hz`），确保一次真实落脚最多触发 1 个正样本窗口；评估直接读取原始未截断 `step_marker`，同时汇报 **全程计步 MAPE（含开机 1 秒预热期）**、**有效区间计步 MAPE**、**预热漏步数** 与 **±150ms 一对一时间戳匹配 F1**，且全零标注自动判错（禁止输出虚假 `0.00%` 误差）。
+4. **JY61P 单周期防重复组帧**：串口解析器每测量周期严格输出 1 帧（开启四元数时等待 `0x59` 到达后统一发帧并清空周期状态），支持 `0x50` 片上时间与多包同块单调时间戳回填。
+5. **配置完全驱动实验 + A~F 消融体系**：所有超参数由 `configs/default_config.json` 统一控制，每次运行自动保存 `effective_config.json`；原地转身 `turn` 步长设为 `0.00m`（允许计换脚，不误推前进位移）。
+
+## 二、快速运行命令（使用 `agent_cv` CUDA 环境）
+
+```powershell
+# 1. 运行全套单元与回归测试（覆盖 7 项审计核心防线）
+D:\match\anaconda\envs\agent_cv\python.exe -m unittest discover -s tests -v
+
+# 2. 在 RTX 4060 上跑 V1~V5 + A~F 消融 + 严格 3-Way LOSO 冒烟验证（结果严格标注 SYNTHETIC_SANITY_ONLY）
+D:\match\anaconda\envs\agent_cv\python.exe -u scripts\run_experiments.py --synthetic-sanity --epochs 18 --run-arch-ablation --save-sample-csv --out-dir outputs\synthetic_sanity_v2
+
+# 3. 采集真实 4 名队员 JY61P 腰部数据（200Hz 串口直采，自动保存单周期无重复帧）
+D:\match\anaconda\envs\agent_cv\python.exe scripts\collect_jy61p.py --source serial --port COM5 --baud 115200 --expected-hz 200 --require-quat --subject S01 --activity walk --duration 60 --out-dir data\raw
+
+# 4. 生成真实数据质量审计报告（缺失落脚标注或重复时间戳过多直接 FAIL）
+D:\match\anaconda\envs\agent_cv\python.exe scripts\audit_dataset.py --data-dir data\raw --out-dir outputs\audit
+
+# 5. 使用真实 JY61P 数据一键跑完 V1~V5 + A~F 消融 + 严格 3-Way LOSO + 部署模型重训导出
+D:\match\anaconda\envs\agent_cv\python.exe -u scripts\run_experiments.py --data-dir data\raw --epochs 35 --run-arch-ablation --out-dir outputs\real_jy61p_exp
+
+# 6. 独立 ONNX 导出 + 数值精度校验 + CPU 延迟对比测试（无需重训）
+D:\match\anaconda\envs\agent_cv\python.exe scripts\export_onnx.py --model-dir outputs\real_jy61p_exp\exported_v5 --verify-csv data\raw\S01_walk.csv
+
+# 7. 原生流式因果回放 / 实时 UDP :8888 推理演示（支持 --use-onnx 切换 ONNX Runtime 后端）
+D:\match\anaconda\envs\agent_cv\python.exe scripts\realtime_bridge_demo.py --model-dir outputs\real_jy61p_exp\exported_v5 --use-onnx --udp-port 8888
+```
+
+## 三、4 名队员腰部采集 SOP（每动作每人建议量）
+
+| 动作标签 | 中文 | 每人建议量 | 采集要点 |
+|---|---|---:|---|
+| `walk` | 正常行走 | 500 步 | 正常步速直行，同步录像或按空格标注落脚 |
+| `slow_walk` | 缓慢行走 | 300 步 | 模拟视障用户试探性慢走 |
+| `short_step` | 小碎步 | 300 步 | 窄走廊/障碍前小步挪动 |
+| `turn` | 原地转身 | 50 次 | 包含 90°/180° 左右原地转身（步长记为 `0.00m`） |
+| `stop` | 静止 | 5 分钟 | 自然站立、轻微呼吸与抬头 |
+| `shake` | 原地晃动 | 5 分钟 | 关键负样本：原地晃腰、弯腰、轻拍传感器 |
+| `start_stop` | 走走停停 | 50 次 | 走 3~5 步停 2 秒循环，检验边界灵敏度 |
+
+> **数据诚信原则**：`--synthetic-sanity` 仅用于验证算法与训练管线零故障；最终参赛答辩表格、混淆矩阵与部署权重**必须**使用 4 名队员真实 JY61P 数据运行 `--data-dir data\raw` 重新生成。

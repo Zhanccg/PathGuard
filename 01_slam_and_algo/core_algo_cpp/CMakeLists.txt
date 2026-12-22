@@ -1,5 +1,17 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.16)
 project(PathGuardAlgo LANGUAGES CXX)
+
+if(NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)
+endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 
 add_library(pathguard_algo STATIC
     src/map/Costmap2D.cpp
@@ -11,8 +23,17 @@ target_include_directories(pathguard_algo PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+enable_testing()
 add_executable(pathguard_algo_tests
     tests/test_algo_smoke.cpp
 )
 target_link_libraries(pathguard_algo_tests PRIVATE pathguard_algo)
-add_test(NAME PathGuardAlgoTests COMMAND pathguard_algo_tests)
+add_test(NAME PathGuardAlgoTests COMMAND pathguard_algo_tests
+    "${CMAKE_CURRENT_SOURCE_DIR}/../slam_rtabmap/maps/corridor_demo.yaml")
+
+add_executable(pathguard_localization_benchmark
+    tests/test_localization_benchmark.cpp
+)
+target_link_libraries(pathguard_localization_benchmark PRIVATE pathguard_algo)
+add_test(NAME PathGuardLocalizationBenchmark COMMAND pathguard_localization_benchmark
+    "${CMAKE_CURRENT_SOURCE_DIR}/../slam_rtabmap/maps/corridor_demo.yaml")
