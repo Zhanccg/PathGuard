@@ -1,0 +1,17 @@
+# PathGuard2 依赖（Python 3.12）
+# 建议用 uv 或 pip 安装；torch 需要 CUDA 12.8 版本（RTX 5060 等新显卡）：
+#   pip install torch==2.11.0+cu128 --index-url https://download.pytorch.org/whl/cu128
+#   或下载轮子 torch-2.11.0+cu128-cp312-cp312-win_amd64.whl 本地安装
+torch==2.11.0+cu128
+transformers==5.27.1
+peft==0.22.0
+accelerate==1.16.0
+bitsandbytes==0.51.0
+datasets==5.2.0
+safetensors==0.8.0
+matplotlib==3.11.2
+PySide6==6.12.1
+numpy==2.5.5
+# 离线语音链路（可选但已安装）：本地语音识别 + 麦克风采集；朗读用 Windows 自带 System.Speech（无需额外包）
+sherpa-onnx==2.0.4
+sounddevice==0.5.6

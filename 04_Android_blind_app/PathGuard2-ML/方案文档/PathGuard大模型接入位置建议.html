@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>PathGuard 大模型接入位置建议</title>
+<style>
+  body { margin: 0; padding: 0; }
+  h1 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 20pt; font-weight: bold; color: #1F2937; margin: 0 0 4pt 0; }
+  .sub { font-family: "SimSun", serif; font-size: 10.5pt; color: #6B7280; margin: 0 0 12pt 0; }
+  h2 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 14pt; font-weight: bold; color: #1F3A5F; margin: 16pt 0 6pt 0; }
+  p { font-family: "SimSun", serif; font-size: 12pt; line-height: 1.6; color: #222222; margin: 0 0 6pt 0; }
+  li { font-family: "SimSun", serif; font-size: 12pt; line-height: 1.6; color: #222222; margin: 0 0 4pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt 0; }
+  th { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 10.5pt; font-weight: bold; color: #1F2937; background-color: #EDF2F7; border: 1pt solid #C9D3DF; padding: 5pt 6pt; text-align: left; vertical-align: top; }
+  td { font-family: "SimSun", serif; font-size: 10.5pt; line-height: 1.5; color: #222222; border: 1pt solid #C9D3DF; padding: 5pt 6pt; vertical-align: top; }
+  .callout td { font-family: "SimSun", serif; font-size: 11.5pt; line-height: 1.6; color: #1F2937; background-color: #F3F6FA; border: 1pt solid #C9D3DF; padding: 8pt 10pt; }
+  .note { font-family: "SimSun", serif; font-size: 10.5pt; color: #4B5563; margin: 2pt 0 6pt 0; }
+  .tag { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 10.5pt; font-weight: bold; color: #1F3A5F; }
+</style>
+</head>
+<body>
+
+<h1>PathGuard 大模型接入位置建议</h1>
+<p class="sub">讨论稿 · 供小组讨论确定方向 · 2026 年 12 月 18 日</p>
+
+<table class="callout">
+  <tr>
+    <td><span class="tag">一句话结论：</span>大模型不进入实时控制回路，只放在“回合制交互”和“离线语义建图”两个慢环节。优先做 ① 交互入口、② 播报生成；③ 离线语义建图作为人工智能赛道的加分项。</td>
+  </tr>
+</table>
+
+<h2>一、三个候选位置（按优先级）</h2>
+
+<table>
+  <tr>
+    <th style="width: 15%;">位置</th>
+    <th style="width: 27%;">做什么</th>
+    <th style="width: 32%;">怎么接</th>
+    <th style="width: 26%;">效果与说明</th>
+  </tr>
+  <tr>
+    <td><b>① 交互入口</b><br>（首选）</td>
+    <td>语音或文字说目的地、问路，例如“带我去靠窗后排”“门口还有多远”；支持多轮澄清。</td>
+    <td>安卓端只负责语音转文字；电脑端读取 scene_meta 的 POI 列表，把意图解析成现有 cmd（set_destination 等）下发，回复复用 nav_state.tts。需新增一条上行消息（暂名 nl_text）。</td>
+    <td>演示效果最好，也是“大小模型协同”的落点：固定高频指令由端侧规则离线处理，开放式表达才调模型；超过 1.5 秒降级为按钮选择。</td>
+  </tr>
+  <tr>
+    <td><b>② 播报生成</b><br>（安全相关）</td>
+    <td>把结构化状态转成更自然的口语，替代部分固定模板句。</td>
+    <td>只处理 priority 为 normal 的非紧急提示；urgent、危险停步、震动模式 stop_danger 永远走固定模板，不经过模型。</td>
+    <td>20 字以内、按 eventId 去重缓存、超时降级模板。体现对安全边界的克制，是答辩时容易被追问也最容易讲清的点。</td>
+  </tr>
+  <tr>
+    <td><b>③ 离线语义建图</b><br>（加分项）</td>
+    <td>赛前扫描关键帧自动识别门、楼梯、座位区、洗手间等设施，生成 POI 候选。</td>
+    <td>RTAB-Map 关键帧交给多模态模型，生成 _pois.json 的候选坐标与名称，人工确认后写入。</td>
+    <td>离线批处理，不影响实时性；把“一次扫描”从几何地图升级为语义地图，人工智能赛道最有说服力。</td>
+  </tr>
+</table>
+
+<h2>二、三条原则</h2>
+<ol>
+  <li><b>不进实时闭环。</b>10Hz 的 nav_state、定位、重规划、避障仍由确定性算法完成；模型只在事件触发时工作，延迟几百毫秒到几秒可以接受。</li>
+  <li><b>安全提示不过模型。</b>危险、紧急类播报与震动指令始终使用固定模板，模型只做非关键表达。</li>
+  <li><b>可关可降级。</b>断网或关掉模型，按钮、固定指令和导航核心功能完整可用。“把模型关掉，系统照样能跑完”可以作为答辩时的一句话回应。</li>
+</ol>
+
+<h2>三、两套 PPT 的侧重</h2>
+
+<table>
+  <tr>
+    <th style="width: 16%;">赛道</th>
+    <th style="width: 22%;">大模型分量</th>
+    <th style="width: 62%;">讲法</th>
+  </tr>
+  <tr>
+    <td><b>人工智能赛道</b></td>
+    <td>重，约占四分之一篇幅</td>
+    <td>按“感知 → 决策 → 交互”主线展开，三处都讲；技术段单列“大小模型协同与安全护栏”；创新点单列一条。对外统一说“大小模型协同”或“语义增强”，不说“大模型驱动”。</td>
+  </tr>
+  <tr>
+    <td><b>软件开发赛道</b></td>
+    <td>轻，只当一个模块</td>
+    <td>只讲 ①②，定位为“可插拔的智能交互侧车服务”：不侵入实时链路、接口契约只加一条消息、可降级、模型可替换，重点体现工程性。</td>
+  </tr>
+</table>
+<p class="note">如果第二套是物联网或嵌入式赛道，则按“端侧只做采集与固定指令、智能放在电脑端”的端边云协同口径，再轻一级。</p>
+
+<h2>四、需要团队确认的四件事</h2>
+<ol>
+  <li><b>模型来源：</b>有没有可用的模型 API？演示是否允许依赖网络？如果倾向本地部署开源模型，③ 语义建图可放本地，①② 需另定方案。</li>
+  <li><b>语音输入：</b>安卓端增加系统语音识别，还是先只做文字输入？</li>
+  <li><b>协议改动：</b>是否同意新增一条上行消息（暂名 nl_text），下行复用 nav_state.tts？需要接口负责人确认。</li>
+  <li><b>分工与验收：</b>电脑端语义服务由谁实现；播报文案护栏由谁定；准备 30–50 条测试语句，记录意图解析准确率、响应时间、降级率，并演示“关掉模型仍可完整跑通”。</li>
+</ol>
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PathGuard light palette -->
+    <color name="bg">#F4F6F9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_2">#F1F5F9</color>
+    <color name="border">#E2E8F0</color>
+    <color name="border_strong">#CBD5E1</color>
+
+    <color name="primary">#1B6B7A</color>
+    <color name="primary_container">#B5EAEE</color>
+    <color name="on_primary_container">#0B3B44</color>
+    <color name="accent">#B3590C</color>
+
+    <color name="success">#12805C</color>
+    <color name="success_container">#D7F2E6</color>
+    <color name="warn">#8A5A00</color>
+    <color name="warn_container">#FFF0D6</color>
+    <color name="danger">#B3261E</color>
+    <color name="danger_container">#FBE3E0</color>
+
+    <color name="text_primary">#17181B</color>
+    <color name="text_secondary">#5A6470</color>
+    <color name="text_muted">#7C8794</color>
+    <color name="text_disabled">#94A3B8</color>
+    <color name="divider">#E2E8F0</color>
+
+    <!-- 语义别名（与旧资源名保持兼容） -->
+    <color name="card">#FFFFFF</color>
+    <color name="card_border">#E2E8F0</color>
+    <color name="amber">#B3590C</color>
+    <color name="green">#12805C</color>
+    <color name="green_light">#12805C</color>
+    <color name="red">#B3261E</color>
+    <color name="red_light">#B3261E</color>
+</resources>

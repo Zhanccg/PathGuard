@@ -1,0 +1,146 @@
+[
+ {
+  "category": "目的地导航",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "麻烦带我去讲台吧",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "目的地导航",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "我要去过道怎么走",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "目的地导航",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "带我去讲台旁边",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "位置查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "我想知道走道在哪",
+  "output": "{\"intent\":\"query_location\",\"destination\":\"中间过道\"}"
+ },
+ {
+  "category": "位置查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "我这是到哪了",
+  "output": "{\"intent\":\"query_location\",\"destination\":\"靠门座位区\"}"
+ },
+ {
+  "category": "位置查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "请问最前排在哪里",
+  "output": "{\"intent\":\"query_location\",\"destination\":\"第一排座位区\"}"
+ },
+ {
+  "category": "剩余距离与步数查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "大概到那还要多久啊吗",
+  "output": "{\"intent\":\"query_remaining_time\"}"
+ },
+ {
+  "category": "剩余距离与步数查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "还有多少步才能到吗",
+  "output": "{\"intent\":\"query_remaining_steps\"}"
+ },
+ {
+  "category": "剩余距离与步数查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "大概还有几步到呀",
+  "output": "{\"intent\":\"query_remaining_steps\"}"
+ },
+ {
+  "category": "导航暂停与取消",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "好吧，停止导航一下",
+  "output": "{\"intent\":\"cancel_navigation\"}"
+ },
+ {
+  "category": "导航暂停与取消",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "暂时停一下一下",
+  "output": "{\"intent\":\"pause_navigation\"}"
+ },
+ {
+  "category": "导航暂停与取消",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "暂停带路吧",
+  "output": "{\"intent\":\"pause_navigation\"}"
+ },
+ {
+  "category": "模糊指令澄清",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "呃，我想去那边的位子一下",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}"
+ },
+ {
+  "category": "模糊指令澄清",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "带我到有座位的地方",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}"
+ },
+ {
+  "category": "模糊指令澄清",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "帮我找一下位子谢谢",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}"
+ },
+ {
+  "category": "障碍物信息查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "呃前面安全吗",
+  "output": "{\"intent\":\"query_obstacle\"}"
+ },
+ {
+  "category": "障碍物信息查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "现在帮我看看前面有没有东西？",
+  "output": "{\"intent\":\"query_obstacle\"}"
+ },
+ {
+  "category": "障碍物信息查询",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "现在前面通不通谢谢",
+  "output": "{\"intent\":\"query_obstacle\"}"
+ },
+ {
+  "category": "口语化及语音识别错误",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "嗯，我要去靠窗吧",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "口语化及语音识别错误",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "不好意思，前往第一排座为区",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "口语化及语音识别错误",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "就是，前往前孟吧",
+  "output": "{\"intent\":\"navigation\",\"destination\":\"教室前门\",\"need_confirmation\":false}"
+ },
+ {
+  "category": "异常情况与安全拒答",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "麻烦导航去停车场谢谢",
+  "output": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}"
+ },
+ {
+  "category": "异常情况与安全拒答",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "带我到食堂可以吗",
+  "output": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}"
+ },
+ {
+  "category": "异常情况与安全拒答",
+  "instruction": "你是PathGuard本地语义理解模型。只输出JSON本身，不要解释，不要输出代码块。\n当前场地可选地点（全名）：\n教室前门、讲台、第一排座位区、中间过道、靠窗座位区、靠门座位区、后排座位区、教室后门\n输出规则：\n1 导航去明确地点：{\"intent\":\"navigation\",\"destination\":\"地点全名\",\"need_confirmation\":false}\n2 说法模糊或对应多个地点：{\"intent\":\"navigation\",\"destination\":\"用户原词\",\"need_confirmation\":true,\"candidates\":[\"候选全名1\",\"候选全名2\"]}\n3 问自己在哪：{\"intent\":\"query_location\"}；问某地点在哪：{\"intent\":\"query_location\",\"destination\":\"地点全名\"}；问还有多远：{\"intent\":\"query_remaining_distance\"}；问还有多少步：{\"intent\":\"query_remaining_steps\"}；问还要多久：{\"intent\":\"query_remaining_time\"}；问前方有没有障碍：{\"intent\":\"query_obstacle\"}\n4 暂停导航：{\"intent\":\"pause_navigation\"}；取消或不想去了：{\"intent\":\"cancel_navigation\"}\n5 地点不在列表：{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}；闲聊或与导航无关：{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}；说的楼层不存在：{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}；危险或做不到：{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+  "input": "我想去医务室",
+  "output": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}"
+ }
+]

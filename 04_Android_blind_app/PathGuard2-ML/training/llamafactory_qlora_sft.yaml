@@ -1,0 +1,53 @@
+# 备选：LLaMA-Factory QLoRA SFT 配置（与 team 方案参数一致，供参考/对照）
+# 实际训练使用 train_qlora.py（Transformers + PEFT + bitsandbytes），两者超参一致。
+# 如需用 LLaMA-Factory 复现：
+#   1) pip install llamafactory
+#   2) 把 dataset/*.jsonl 转成 LLaMA-Factory 的 alpaca 格式（instruction/input/output 已符合）
+#   3) 在 data/dataset_info.json 注册 dataset: pathguard_sft -> train.jsonl，eval_dataset -> val.jsonl
+#   4) llamafactory-cli train training/llamafactory_qlora_sft.yaml
+
+### model
+model_name_or_path: ./models/Qwen2.5-1.5B-Instruct
+trust_remote_code: false
+quantization_bit: 4
+quantization_method: bnb
+stage: sft
+do_train: true
+finetuning_type: lora
+
+### lora
+lora_rank: 8
+lora_alpha: 16
+lora_dropout: 0.05
+lora_target: all
+
+### dataset
+dataset: pathguard_sft
+eval_dataset: pathguard_val
+template: qwen
+cutoff_len: 512
+overwrite_cache: true
+preprocessing_num_workers: 4
+
+### output
+output_dir: training/output/llamafactory
+logging_steps: 10
+save_steps: 100
+plot_loss: true
+overwrite_output_dir: true
+report_to: none
+
+### train
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 0.0002
+num_train_epochs: 3
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+bf16: true
+gradient_checkpointing: true
+eval_strategy: epoch
+save_strategy: epoch
+load_best_model_at_end: true
+metric_for_best_model: eval_loss

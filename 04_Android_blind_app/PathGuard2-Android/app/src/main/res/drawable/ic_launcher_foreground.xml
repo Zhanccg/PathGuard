@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 简洁对话气泡 + 声波点，主色底白色图形 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M26,30h56a8,8 0 0,1 8,8v28a8,8 0 0,1 -8,8H54l-14,12v-12h-14a8,8 0 0,1 -8,-8V38a8,8 0 0,1 8,-8z" />
+    <path
+        android:fillColor="#1B6B7A"
+        android:pathData="M38,50a5,5 0 1,0 0.1,0zM54,43a5,5 0 1,0 0.1,0zM70,50a5,5 0 1,0 0.1,0z" />
+</vector>

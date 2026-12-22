@@ -1,0 +1,106 @@
+{
+  "seed": 42,
+  "total": 2500,
+  "split": {
+    "train": 2000,
+    "val": 250,
+    "test": 250
+  },
+  "all": {
+    "total": 2500,
+    "by_category": {
+      "目的地导航": 500,
+      "位置查询": 300,
+      "剩余距离与步数查询": 300,
+      "导航暂停与取消": 200,
+      "模糊指令澄清": 300,
+      "障碍物信息查询": 300,
+      "口语化及语音识别错误": 300,
+      "异常情况与安全拒答": 300
+    },
+    "by_intent": {
+      "cancel_navigation": 145,
+      "navigation": 940,
+      "pause_navigation": 90,
+      "query_location": 340,
+      "query_obstacle": 340,
+      "query_remaining_distance": 131,
+      "query_remaining_steps": 118,
+      "query_remaining_time": 96,
+      "reject": 300
+    }
+  },
+  "train_stats": {
+    "total": 2000,
+    "by_category": {
+      "目的地导航": 400,
+      "位置查询": 240,
+      "剩余距离与步数查询": 240,
+      "导航暂停与取消": 160,
+      "模糊指令澄清": 240,
+      "障碍物信息查询": 240,
+      "口语化及语音识别错误": 240,
+      "异常情况与安全拒答": 240
+    },
+    "by_intent": {
+      "cancel_navigation": 115,
+      "navigation": 756,
+      "pause_navigation": 71,
+      "query_location": 269,
+      "query_obstacle": 270,
+      "query_remaining_distance": 105,
+      "query_remaining_steps": 93,
+      "query_remaining_time": 81,
+      "reject": 240
+    }
+  },
+  "val_stats": {
+    "total": 250,
+    "by_category": {
+      "目的地导航": 50,
+      "位置查询": 30,
+      "剩余距离与步数查询": 30,
+      "导航暂停与取消": 20,
+      "模糊指令澄清": 30,
+      "障碍物信息查询": 30,
+      "口语化及语音识别错误": 30,
+      "异常情况与安全拒答": 30
+    },
+    "by_intent": {
+      "cancel_navigation": 16,
+      "navigation": 89,
+      "pause_navigation": 9,
+      "query_location": 37,
+      "query_obstacle": 36,
+      "query_remaining_distance": 14,
+      "query_remaining_steps": 12,
+      "query_remaining_time": 7,
+      "reject": 30
+    }
+  },
+  "test_stats": {
+    "total": 250,
+    "by_category": {
+      "目的地导航": 50,
+      "位置查询": 30,
+      "剩余距离与步数查询": 30,
+      "导航暂停与取消": 20,
+      "模糊指令澄清": 30,
+      "障碍物信息查询": 30,
+      "口语化及语音识别错误": 30,
+      "异常情况与安全拒答": 30
+    },
+    "by_intent": {
+      "cancel_navigation": 14,
+      "navigation": 95,
+      "pause_navigation": 10,
+      "query_location": 34,
+      "query_obstacle": 34,
+      "query_remaining_distance": 12,
+      "query_remaining_steps": 13,
+      "query_remaining_time": 8,
+      "reject": 30
+    }
+  },
+  "instruction_chars": 1056
+}

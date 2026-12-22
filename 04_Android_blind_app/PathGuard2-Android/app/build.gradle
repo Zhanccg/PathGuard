@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.pathguard2.app'
+    compileSdk 37
+
+    defaultConfig {
+        applicationId "com.pathguard2.app"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        // 真机 arm64 + 模拟器 x86_64
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources {
+        noCompress += ['gguf', 'onnx']
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // 仅用于和队友电脑 9001 的局域网 WebSocket 通信
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // 本地离线语音识别 sherpa-onnx（无 Key、不联网）
+    implementation(name: 'sherpa-onnx-2.0.4', ext: 'aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
+}

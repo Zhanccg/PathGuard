@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.downloads/
+.build/
+models/Qwen2.5-1.5B-Instruct/
+models/sherpa-paraformer/
+training/output/
+training/logs_classroom/
+*.gguf

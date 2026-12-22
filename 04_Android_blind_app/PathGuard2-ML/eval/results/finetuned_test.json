@@ -1,0 +1,198 @@
+{
+  "name": "finetuned",
+  "model": "models/Qwen2.5-1.5B-Instruct",
+  "adapter": "training/output/pathguard-qwen-lora/final",
+  "data": "dataset/test.jsonl",
+  "split_size": 250,
+  "overall": {
+    "n": 250,
+    "intent_acc": 100.0,
+    "json_valid_rate": 100.0,
+    "dest_acc": 100.0,
+    "nav_full_match": 100.0,
+    "clarify_hit_rate": 100.0,
+    "reject_acc": 100.0,
+    "exact_match": 100.0
+  },
+  "latency": {
+    "n": 30,
+    "avg_ms": 1878.0,
+    "p50_ms": 2076.2,
+    "p95_ms": 3667.9,
+    "max_ms": 3831.6
+  },
+  "per_intent": {
+    "navigation": {
+      "n": 95,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": 100.0,
+      "clarify_hit_rate": 100.0,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "query_obstacle": {
+      "n": 34,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "query_remaining_distance": {
+      "n": 12,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "query_location": {
+      "n": 34,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "reject": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": 100.0,
+      "exact_match": 100.0
+    },
+    "cancel_navigation": {
+      "n": 14,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "query_remaining_steps": {
+      "n": 13,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "pause_navigation": {
+      "n": 10,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "query_remaining_time": {
+      "n": 8,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    }
+  },
+  "per_category": {
+    "口语化及语音识别错误": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": 100.0,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "障碍物信息查询": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "目的地导航": {
+      "n": 50,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": 100.0,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "剩余距离与步数查询": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "位置查询": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "模糊指令澄清": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": 100.0,
+      "nav_full_match": 100.0,
+      "clarify_hit_rate": 100.0,
+      "reject_acc": null,
+      "exact_match": 100.0
+    },
+    "异常情况与安全拒答": {
+      "n": 30,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": 100.0,
+      "exact_match": 100.0
+    },
+    "导航暂停与取消": {
+      "n": 20,
+      "intent_acc": 100.0,
+      "json_valid_rate": 100.0,
+      "dest_acc": null,
+      "nav_full_match": null,
+      "clarify_hit_rate": null,
+      "reject_acc": null,
+      "exact_match": 100.0
+    }
+  }
+}

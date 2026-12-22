@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 收藏星标：暖黄填充 + 强调橙描边 -->
+    <path
+        android:fillColor="#F5B759"
+        android:strokeColor="#B3590C"
+        android:strokeWidth="1.1"
+        android:strokeLineJoin="round"
+        android:pathData="M12,3.1L14.35,9.16L20.85,9.53L15.8,13.64L17.47,19.92L12,16.4L6.53,19.92L8.2,13.64L3.15,9.53L9.65,9.16z" />
+</vector>
