@@ -1,0 +1,148 @@
+# 接口契约四：Qt 数据中转中心（成员 3）与 Android 移动端（成员 4）通信协议
+
+> **协议制定**：成员 1  
+> **版本状态**：`v2.2 Frozen`（100% 兼容成员 4 实际交付的 `04_Android_blind_app/PathGuard-Android` 与 `PathGuard2-Android` 原生 Java 工程）  
+> **服务端实现**：成员 3（`03_qt_display_hub/src/network/`，监听 **`ws://0.0.0.0:9001`**）  
+> **客户端实现**：成员 4（`04_Android_blind_app/`：`Protocol.java`、`WsClient.java`、`ImuCollector.java`、`AmapPanel.java`）
+
+---
+
+## 一、 通信架构与消息分类总表
+
+采用 **WebSocket 单一长连接（端口 `9001`）** 承载双向 JSON 消息（所有字段名严格保持驼峰写法，与队友 `Protocol.java` 一致）：
+
+| 方向 | `"type"` 值 | 发送时机 / 频率 | 核心用途 |
+| :--- | :--- | :--- | :--- |
+| **PC $\rightarrow$ Android** | `"scene_meta"` | 连接成功时或切换地图时发 1 次（支持仅发图或仅发 POI 增量保留） | 下发 2D 栅格地图纯 Base64 图像、比例尺与可选目的地列表 |
+| **PC $\rightarrow$ Android** | `"nav_state"` | 常规 `10 Hz`；触发避障重规划时立即推送 | 同步融合后位置、规划路线、临时障碍物、障碍距离、**语音播报词与震动指令** |
+| **Android $\rightarrow$ PC** | `"cmd"` | 用户点击大按钮、音量键盲操或大模型解析出目的地时按需发送 | 选目的地（`set_destination`）、校准起点（`calibrate_origin`）、取消导航（`cancel_navigation`） |
+| **Android $\rightarrow$ PC** | `"phone_imu"` | 开启平板/手机「定位 开」时 `50 Hz`（`ImuCollector.java` 已实现） | 上报 Android 9 轴 `TYPE_ROTATION_VECTOR` + 加速度/角速度，供 PC 端 `PdrMapMatcher::updateWithDualImu()` 与 JY61P 做**室内双 IMU 互补融合与断连互备** |
+| **Android $\rightarrow$ PC** *(可选扩展)* | `"amap_location"` | 室外高德定位回调时 `0.5 Hz`（`AmapPanel.java` 间隔 `2000ms`） | 向 PC 端 `IIndoorOutdoorFusionEngine` 上报高德经纬度与精度，触发室内外自动平滑切换与入室自动初始化 MCL-PDR（未接入时完全向后兼容） |
+
+---
+
+## 二、 PC $\rightarrow$ Android 下行 JSON 格式详解
+
+### 1. 场景与地图同步帧（`type: "scene_meta"`）
+```json
+{
+  "type": "scene_meta",
+  "sceneId": "corridor_demo",
+  "sceneName": "实验楼三层L型走廊演示区",
+  "mapInfo": {
+    "widthPx": 320,
+    "heightPx": 200,
+    "resolutionM": 0.05,
+    "originXM": 0.0,
+    "originYM": 0.0
+  },
+  "mapPngBase64": "iVBORw0KGgoAAAANSUhEUgAA...",
+  "pois": [
+    { "id": "poi_elevator", "name": "无障碍电梯口", "xM": 8.50, "yM": 1.50 },
+    { "id": "poi_room_302", "name": "302软件实验室", "xM": 13.50, "yM": 6.50 }
+  ]
+}
+```
+> **兼容说明**：`mapPngBase64` 传纯 Base64 字符串（不带 `data:image/png;base64,` 前缀）；队友 `Protocol.java` 与 `MainActivity.applySceneMeta()` 已实现自动替换底图/POI 并持久化至 `scene_cache.json`。
+
+---
+
+### 2. 实时导航与助盲交互帧（`type: "nav_state"`）
+```json
+{
+  "type": "nav_state",
+  "timestampMs": 1732680012345,
+  "pose": {
+    "xM": 4.25,
+    "yM": 1.52,
+    "yawDeg": 0.5,
+    "stepCount": 12
+  },
+  "obstacle": {
+    "frontDistM": 1.50,
+    "alertLevel": 2
+  },
+  "navigation": {
+    "status": "replanning",
+    "goalName": "302软件实验室",
+    "remainDistM": 14.2,
+    "pathPoints": [
+      [4.25, 1.52],
+      [5.10, 0.95],
+      [13.50, 1.50],
+      [13.50, 6.50]
+    ],
+    "tempObstacles": [
+      [5.75, 1.50]
+    ],
+    "tts": {
+      "eventId": 15,
+      "speakNow": true,
+      "priority": "urgent",
+      "text": "前方 1.5 米有障碍物，请向右绕行"
+    },
+    "vibrationMode": "avoid_right"
+  }
+}
+```
+- **状态枚举（与 `Protocol.java` / `VoiceHaptic.java` 严格一致）**：
+  - `status`：`idle` / `navigating` / `replanning` / `arrived` / `blocked`
+  - `alertLevel`：`0`（安全） / `1`（注意） / `2`（绕行重规划） / `3`（紧急停步）
+  - `tts.priority`：`normal` / `urgent`（`eventId` 递增防重，`urgent` 立即打断播报）
+  - `vibrationMode`：`none` / `pulse_notice` / `avoid_left` / `avoid_right` / `stop_danger`
+
+---
+
+## 三、 Android $\rightarrow$ PC 上行 JSON 格式详解
+
+### 1. 助盲操作指令帧（`type: "cmd"`）
+```json
+{
+  "type": "cmd",
+  "action": "set_destination",
+  "payload": {
+    "poiId": "poi_room_302",
+    "poiName": "302软件实验室",
+    "targetXM": 13.50,
+    "targetYM": 6.50
+  }
+}
+```
+支持 `action`：`"set_destination"`、`"calibrate_origin"`、`"cancel_navigation"`。
+
+### 2. Android 9 轴融合 IMU 上行帧（`type: "phone_imu"`，`50 Hz`，`ImuCollector.java` 已实现）
+```json
+{
+  "type": "phone_imu",
+  "ts": 1732680012360,
+  "ax": 0.05,
+  "ay": 0.11,
+  "az": 1.02,
+  "gz": -4.2,
+  "r": 1.5,
+  "p": -25.0,
+  "y": 89.6
+}
+```
+- **单位与坐标系约定（关键！）**：
+  - `ts`：Android `System.currentTimeMillis()`（Unix 毫秒），PC 端 `PdrMapMatcher` 已按独立时钟域维护，与 Hi3861 开机毫秒完全解耦；
+  - `ax, ay, az`：重力倍数 `g`；`gz`：`deg/s`；`r, p, y`：`deg`；
+  - **`y`（方位角符号）**：`ImuCollector.java` 来自 `SensorManager.getOrientation()[0]`，为**顺时针为正**；成员 3 直接原样填入 `ImuSample.yaw_deg` 即可，成员 1 算法层默认 `cfg.android_yaw_clockwise = true` 会自动取反并与 JY61P / 地图逆时针坐标系对齐，绝无需修改安卓端源码！
+
+### 3. 室外高德定位上行帧（`type: "amap_location"`，可选扩展，`0.5 Hz`）
+当成员 3 / 成员 4 需要把 `AmapPanel.java` 的 `AMapLocation` 回传 PC 端参与室内外融合切换时，统一采用以下可选扩展 JSON：
+```json
+{
+  "type": "amap_location",
+  "ts": 1732680014000,
+  "lat": 29.563010,
+  "lon": 106.551550,
+  "accuracyM": 5.5,
+  "bearingDeg": 90.0,
+  "speedMS": 1.15,
+  "locationType": 1,
+  "errorCode": 0,
+  "address": "重庆市某教学楼西门"
+}
+```
+成员 3 收到后直接填入 `AmapLocationSample` 喂给 `IIndoorOutdoorFusionEngine::update()` 即可实现建筑出入口滞回切换、室外 50Hz 步态平滑插值及室外入室自动初始化 MCL-PDR。

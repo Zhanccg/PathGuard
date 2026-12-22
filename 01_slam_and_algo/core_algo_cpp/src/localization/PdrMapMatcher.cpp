@@ -64,8 +64,15 @@ public:
         pose_.estimated_gyro_z_bias_deg_s = 0.0;
         pose_.localization_confidence = 1.0;
 
-        yaw_offset_rad_ = WrapToPi(init_map_yaw_rad - DegToRad(current_raw_yaw_deg));
-        prev_raw_yaw_deg_ = current_raw_yaw_deg;
+        if (std::isfinite(current_raw_yaw_deg)) {
+            yaw_offset_rad_ = WrapToPi(init_map_yaw_rad - DegToRad(current_raw_yaw_deg));
+            prev_raw_yaw_deg_ = current_raw_yaw_deg;
+            align_yaw_on_next_imu_ = false;
+        } else {
+            yaw_offset_rad_ = 0.0;
+            prev_raw_yaw_deg_ = 0.0;
+            align_yaw_on_next_imu_ = true;
+        }
         has_prev_imu_ = false;
         prev_imu_ts_ms_ = 0;
 
@@ -80,10 +87,45 @@ public:
         win_acc_min_ = 0.0;
         last_step_ts_ms_ = 0;
         has_last_step_ = false;
+        last_android_step_ts_ms_ = 0;
+        has_last_android_step_ = false;
         last_radar_update_ms_ = 0;
         has_radar_update_ = false;
         accum_radar_dyaw_rad_ = 0.0;
         recent_turn_abs_rad_ = 0.0;
+
+        // Reset Dual-IMU fusion state (external JY61P + Android 9-axis ImuCollector)
+        has_android_imu_ = false;
+        android_ingested_since_update_ = false;
+        android_yaw_offset_rad_ = 0.0;
+        prev_android_ccw_rad_ = 0.0;
+        prev_android_ts_ms_ = 0;
+        latest_android_map_yaw_rad_ = WrapToPi(init_map_yaw_rad);
+        smooth_android_map_yaw_rad_ = WrapToPi(init_map_yaw_rad);
+        smooth_jy_map_yaw_rad_ = WrapToPi(init_map_yaw_rad);
+        latest_android_dyaw_rad_ = 0.0;
+        latest_android_smooth_dyaw_rad_ = 0.0;
+        latest_android_dt_ms_ = 0;
+        android_has_prev_acc_ = false;
+        android_filtered_acc_ = 0.0;
+        android_prev1_acc_ = 0.0;
+        android_prev2_acc_ = 0.0;
+        android_win_acc_max_ = 0.0;
+        android_win_acc_min_ = 0.0;
+        android_recent_dyn_g_ = 0.0;
+        recent_primary_step_len_m_ = 0.60;
+        has_primary_step_len_ = false;
+        jy61p_stale_ms_ = 0;
+        android_stale_ms_ = 0;
+        jy61p_was_offline_ = false;
+        android_was_offline_ = false;
+        mag_cooldown_ms_ = 0;
+        android_clean_ms_ = 0;
+        android_anchor_active_ = false;
+        ema_rate_diff_deg_s_ = 0.0;
+        dual_diag_ = DualImuDiagnostics{};
+        dual_diag_.mode = DualImuFusionMode::Jy61pOnly;
+        dual_diag_.android_map_yaw_deg = RadToDeg(WrapToPi(init_map_yaw_rad));
 
         rng_.seed(config_.localization_rng_seed);
         initParticlesAntithetic(start_x_m, start_y_m, WrapToPi(init_map_yaw_rad));
@@ -135,6 +177,9 @@ public:
         }
 
         pose_.estimated_gyro_z_bias_deg_s = gyro_z_bias_deg_s_;
+        dual_diag_.mode = DualImuFusionMode::Jy61pOnly;
+        dual_diag_.jy61p_online = true;
+        out.dual_imu = dual_diag_;
         out.pose = pose_;
         return out;
     }
@@ -224,9 +269,332 @@ public:
         }
 
         pose_.estimated_gyro_z_bias_deg_s = gyro_z_bias_deg_s_;
+        dual_diag_.mode = DualImuFusionMode::Jy61pOnly;
+        dual_diag_.jy61p_online = true;
+        out.dual_imu = dual_diag_;
         out.pose = pose_;
         return out;
     }
+
+    void feedAndroidImu(const ImuSample& android_imu) override {
+        ingestAndroidImuSample(android_imu);
+    }
+
+    LocalizationOutput updateWithDualImu(const std::optional<ImuSample>& jy61p_imu,
+                                         const std::optional<ImuSample>& android_imu,
+                                         const RadarSample& radar,
+                                         const std::optional<GaitModelOutput>& gait,
+                                         const IGridMapEngine& map) override {
+        LocalizationOutput out{};
+        if (gait.has_value()) {
+            out.current_activity = gait->activity;
+        }
+
+        if (android_imu.has_value()) {
+            ingestAndroidImuSample(*android_imu);
+        }
+
+        // Determine per-channel clock-independent dt and online/freshness status
+        uint64_t jy_dt_ms = 20;
+        if (jy61p_imu.has_value() && has_prev_imu_ && jy61p_imu->timestamp_ms > prev_imu_ts_ms_) {
+            const uint64_t d = jy61p_imu->timestamp_ms - prev_imu_ts_ms_;
+            if (d <= 500) jy_dt_ms = d;
+        }
+        const uint64_t and_dt_ms = (latest_android_dt_ms_ > 0 && latest_android_dt_ms_ <= 500)
+            ? latest_android_dt_ms_
+            : 20;
+        const uint64_t step_dt_ms = jy61p_imu.has_value() ? jy_dt_ms : and_dt_ms;
+
+        bool jy_online = false;
+        if (jy61p_imu.has_value()) {
+            jy_online = true;
+            jy61p_stale_ms_ = 0;
+        } else {
+            jy61p_stale_ms_ += step_dt_ms;
+            jy_online = false;
+        }
+
+        bool and_online = false;
+        if (android_ingested_since_update_) {
+            and_online = true;
+            android_stale_ms_ = 0;
+            android_ingested_since_update_ = false;
+        } else if (has_android_imu_) {
+            android_stale_ms_ += step_dt_ms;
+            and_online = (android_stale_ms_ <= config_.imu_dropout_timeout_ms);
+        }
+
+        dual_diag_.jy61p_online = jy_online;
+        dual_diag_.android_imu_online = and_online;
+        dual_diag_.magnetic_disturbance_detected = false;
+        dual_diag_.android_heading_weight = 0.0;
+        dual_diag_.heading_innovation_deg = 0.0;
+        dual_diag_.android_map_yaw_deg = RadToDeg(latest_android_map_yaw_rad_);
+        android_anchor_active_ = false;
+
+        // Case 0: Both IMU sources unavailable -> pause navigation safely
+        if (!jy_online && !and_online) {
+            dual_diag_.mode = DualImuFusionMode::BothUnavailable;
+            jy61p_was_offline_ = true;
+            android_was_offline_ = true;
+            out.nav_paused = true;
+            out.dual_imu = dual_diag_;
+            out.pose = pose_;
+            return out;
+        }
+
+        const GaitActivity hint_activity = gait.has_value() ? gait->activity : GaitActivity::Unknown;
+
+        // Bumpless re-synchronization when a previously disconnected IMU reconnects
+        if (jy_online && jy61p_was_offline_) {
+            prev_raw_yaw_deg_ = jy61p_imu->yaw_deg;
+            prev_imu_ts_ms_ = jy61p_imu->timestamp_ms;
+            has_prev_imu_ = true;
+            yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - DegToRad(jy61p_imu->yaw_deg));
+            has_prev_acc_ = false;
+            stationary_ms_ = 0;
+            smooth_jy_map_yaw_rad_ = pose_.walk_yaw_rad;
+            jy61p_was_offline_ = false;
+        }
+        if (and_online && android_was_offline_ && pose_.localization_confidence >= 0.45) {
+            const double cur_and_ccw = androidRawToCcwRad(latest_android_sample_.yaw_deg);
+            android_yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - cur_and_ccw);
+            prev_android_ccw_rad_ = cur_and_ccw;
+            latest_android_map_yaw_rad_ = pose_.walk_yaw_rad;
+            smooth_android_map_yaw_rad_ = pose_.walk_yaw_rad;
+            latest_android_dyaw_rad_ = 0.0;
+            latest_android_smooth_dyaw_rad_ = 0.0;
+            android_has_prev_acc_ = false;
+            android_was_offline_ = false;
+        }
+        if (!jy_online) jy61p_was_offline_ = true;
+        if (!and_online) android_was_offline_ = true;
+
+        double dyaw_rad = 0.0;
+        ImuSample active_imu_for_radar{};
+        bool stepped_forward = false;
+        bool pivot_step = false;
+        double step_len_m = 0.0;
+        double step_conf = 0.78;
+        uint64_t step_ts = 0;
+
+        if (jy_online) {
+            active_imu_for_radar = *jy61p_imu;
+            step_ts = jy61p_imu->timestamp_ms;
+            const double jy_dyaw_rad = updateOrientationAndZupt(*jy61p_imu, hint_activity, out);
+            dyaw_rad = jy_dyaw_rad;
+
+            if (and_online && config_.enable_dual_imu_fusion) {
+                dual_diag_.mode = DualImuFusionMode::DualImuFused;
+                const double dt_s = std::max(0.005, static_cast<double>(step_dt_ms) / 1000.0);
+                const double and_smooth_dyaw = latest_android_smooth_dyaw_rad_;
+                latest_android_dyaw_rad_ = 0.0;
+                latest_android_smooth_dyaw_rad_ = 0.0;
+
+                // Apply identical LPF to JY61P yaw so real fast turns cancel out with ZERO phase lag!
+                constexpr double kSmoothAlpha = 0.25;
+                const double prev_smooth_jy = smooth_jy_map_yaw_rad_;
+                smooth_jy_map_yaw_rad_ = WrapToPi(
+                    prev_smooth_jy + kSmoothAlpha * WrapToPi(pose_.walk_yaw_rad - prev_smooth_jy));
+                const double jy_smooth_dyaw = WrapToPi(smooth_jy_map_yaw_rad_ - prev_smooth_jy);
+
+                // Innovation & matched-filter rate-consistency gate against magnetic anomalies
+                const double signed_rate_diff_deg_s = RadToDeg(WrapToPi(and_smooth_dyaw - jy_smooth_dyaw)) / dt_s;
+                ema_rate_diff_deg_s_ = 0.85 * ema_rate_diff_deg_s_ + 0.15 * signed_rate_diff_deg_s;
+                const double raw_innov_rad = WrapToPi(latest_android_map_yaw_rad_ - pose_.walk_yaw_rad);
+                const double smooth_innov_rad = WrapToPi(smooth_android_map_yaw_rad_ - smooth_jy_map_yaw_rad_);
+                const double heading_innov_deg = std::max(
+                    std::abs(RadToDeg(raw_innov_rad)), std::abs(RadToDeg(smooth_innov_rad)));
+                dual_diag_.heading_innovation_deg = std::abs(RadToDeg(smooth_innov_rad));
+
+                const bool mag_anomaly =
+                    (std::abs(ema_rate_diff_deg_s_) > config_.dual_imu_max_yaw_rate_diff_deg_s) ||
+                    (heading_innov_deg > config_.dual_imu_max_heading_innovation_deg);
+
+                if (mag_anomaly) {
+                    mag_cooldown_ms_ = config_.dual_imu_mag_cooldown_ms;
+                    android_clean_ms_ = 0;
+                    dual_diag_.magnetic_disturbance_detected = true;
+                    dual_diag_.android_heading_weight = 0.0;
+                } else if (mag_cooldown_ms_ > 0) {
+                    mag_cooldown_ms_ = (mag_cooldown_ms_ > step_dt_ms) ? (mag_cooldown_ms_ - step_dt_ms) : 0;
+                    dual_diag_.magnetic_disturbance_detected = true;
+                    dual_diag_.android_heading_weight = 0.0;
+                } else {
+                    android_clean_ms_ = std::min<uint64_t>(10000, android_clean_ms_ + step_dt_ms);
+                    const double ramp = std::min(1.0, static_cast<double>(android_clean_ms_) / 200.0);
+                    const double taper = std::exp(-0.5 * (dual_diag_.heading_innovation_deg / 12.0) *
+                                                  (dual_diag_.heading_innovation_deg / 12.0));
+                    const double eff_w = std::clamp(config_.dual_imu_android_inc_weight, 0.0, 0.5) * ramp * taper;
+
+                    // Frequency-domain complementary fusion:
+                    //   High-freq: JY61P low-noise gyro increments (immune to Android 50Hz quantization jitter)
+                    //   Low-freq : Android 9-axis drift-free heading anchor cancels residual gyro drift
+                    const double anchor_gain = 0.16 * eff_w;  // ~0.04/frame @ eff_w=0.25 (tau ~0.5s)
+                    const double anchor_pull = std::clamp(
+                        anchor_gain * smooth_innov_rad, -DegToRad(2.0), DegToRad(2.0));
+
+                    dyaw_rad = WrapToPi(jy_dyaw_rad + anchor_pull);
+                    pose_.sensor_yaw_rad = WrapToPi(pose_.sensor_yaw_rad + anchor_pull);
+                    pose_.walk_yaw_rad = pose_.sensor_yaw_rad;
+
+                    dual_diag_.android_heading_weight = eff_w;
+                    android_anchor_active_ = (android_clean_ms_ >= 200);
+                }
+            } else {
+                dual_diag_.mode = DualImuFusionMode::Jy61pOnly;
+            }
+        } else {
+            // AndroidImuFallback: seamless bumpless takeover from Android ImuCollector (phone_imu)
+            dual_diag_.mode = DualImuFusionMode::AndroidImuFallback;
+            active_imu_for_radar = latest_android_sample_;
+            active_imu_for_radar.source = ImuSource::AndroidPhoneImu;
+            step_ts = latest_android_sample_.timestamp_ms;
+
+            dyaw_rad = latest_android_dyaw_rad_;
+            latest_android_dyaw_rad_ = 0.0;
+            latest_android_smooth_dyaw_rad_ = 0.0;
+            pose_.sensor_yaw_rad = WrapToPi(pose_.sensor_yaw_rad + dyaw_rad);
+            pose_.walk_yaw_rad = pose_.sensor_yaw_rad;
+            pose_.pitch_deg = latest_android_sample_.pitch_deg;
+            pose_.map_clamped = false;
+            out.filtered_accel_mag_g = android_filtered_acc_;
+            dual_diag_.android_heading_weight = 1.0;
+            android_anchor_active_ = true;
+        }
+
+        // Gait / step source handling (strict single-source counting, zero double-count)
+        if (gait.has_value() && !gait->stream_valid && jy_online) {
+            out.nav_paused = true;
+            if (config_.enable_particle_filter) {
+                propagateParticleYaw(dyaw_rad);
+            }
+            evaluateRadarMeasurement(active_imu_for_radar, radar, map, out);
+            pose_.estimated_gyro_z_bias_deg_s = gyro_z_bias_deg_s_;
+            out.dual_imu = dual_diag_;
+            out.pose = pose_;
+            return out;
+        }
+
+        if (jy_online && gait.has_value() && config_.step_source == StepInputSource::DeepLearningGait) {
+            step_conf = std::clamp(gait->confidence, 0.4, 1.0);
+            if (gait->timestamp_ms > 0) step_ts = gait->timestamp_ms;
+            if (gait->step_event &&
+                gait->activity != GaitActivity::Stop &&
+                gait->activity != GaitActivity::Shake) {
+                if (gait->activity == GaitActivity::Turn) {
+                    pivot_step = true;
+                } else {
+                    step_len_m = gait->estimated_step_length_m > 1e-6
+                        ? gait->estimated_step_length_m
+                        : DefaultStepLengthForActivity(gait->activity);
+                    if (step_len_m > 1e-6) {
+                        step_len_m = std::clamp(step_len_m, 0.20, 0.95);
+                        stepped_forward = true;
+                    } else {
+                        pivot_step = true;
+                    }
+                }
+            }
+        } else if (jy_online) {
+            stepped_forward = detectLegacyPeakStep(*jy61p_imu, step_len_m);
+            // Cross-verify step energy with Android accelerometer when dual-IMU active
+            if (dual_diag_.mode == DualImuFusionMode::DualImuFused) {
+                step_conf = (android_recent_dyn_g_ >= 0.08) ? 0.88 : 0.65;
+            } else {
+                step_conf = 0.75;
+            }
+        } else {
+            // AndroidImuFallback step detection using dedicated Android accelerometer state
+            stepped_forward = detectAndroidFallbackPeakStep(latest_android_sample_, step_len_m);
+            step_conf = 0.72;
+        }
+
+        if (config_.enable_particle_filter) {
+            propagateParticleYaw(dyaw_rad);
+            if (stepped_forward) {
+                applyParticleStep(step_len_m, step_conf, map, out);
+                pose_.step_count += 1;
+                out.step_detected = true;
+                if (jy_online) {
+                    last_step_ts_ms_ = step_ts;
+                    has_last_step_ = true;
+                    if (step_len_m > 0.15) {
+                        recent_primary_step_len_m_ = has_primary_step_len_
+                            ? (0.75 * recent_primary_step_len_m_ + 0.25 * step_len_m)
+                            : step_len_m;
+                        has_primary_step_len_ = true;
+                    }
+                } else {
+                    last_android_step_ts_ms_ = step_ts;
+                    has_last_android_step_ = true;
+                }
+            } else if (pivot_step) {
+                pose_.step_count += 1;
+                out.step_detected = true;
+                if (jy_online) {
+                    last_step_ts_ms_ = step_ts;
+                    has_last_step_ = true;
+                    if (step_len_m > 0.15) {
+                        recent_primary_step_len_m_ = has_primary_step_len_
+                            ? (0.75 * recent_primary_step_len_m_ + 0.25 * step_len_m)
+                            : step_len_m;
+                        has_primary_step_len_ = true;
+                    }
+                } else {
+                    last_android_step_ts_ms_ = step_ts;
+                    has_last_android_step_ = true;
+                }
+            }
+            processRadarAndMaybeUpdateParticles(active_imu_for_radar, radar, map, stepped_forward, out);
+            if (stepped_forward || out.radar_validity == RadarValidity::ValidObstacle) {
+                extractPosteriorPose(map);
+            }
+        } else {
+            if (stepped_forward) {
+                advanceSinglePointWithMapMatching(step_len_m, map);
+                pose_.step_count += 1;
+                out.step_detected = true;
+                if (jy_online) {
+                    last_step_ts_ms_ = step_ts;
+                    has_last_step_ = true;
+                    if (step_len_m > 0.15) {
+                        recent_primary_step_len_m_ = has_primary_step_len_
+                            ? (0.75 * recent_primary_step_len_m_ + 0.25 * step_len_m)
+                            : step_len_m;
+                        has_primary_step_len_ = true;
+                    }
+                } else {
+                    last_android_step_ts_ms_ = step_ts;
+                    has_last_android_step_ = true;
+                }
+            } else if (pivot_step) {
+                pose_.step_count += 1;
+                out.step_detected = true;
+                if (jy_online) {
+                    last_step_ts_ms_ = step_ts;
+                    has_last_step_ = true;
+                    if (step_len_m > 0.15) {
+                        recent_primary_step_len_m_ = has_primary_step_len_
+                            ? (0.75 * recent_primary_step_len_m_ + 0.25 * step_len_m)
+                            : step_len_m;
+                        has_primary_step_len_ = true;
+                    }
+                } else {
+                    last_android_step_ts_ms_ = step_ts;
+                    has_last_android_step_ = true;
+                }
+            }
+            evaluateRadarMeasurement(active_imu_for_radar, radar, map, out);
+        }
+
+        pose_.estimated_gyro_z_bias_deg_s = gyro_z_bias_deg_s_;
+        out.dual_imu = dual_diag_;
+        out.pose = pose_;
+        return out;
+    }
+
+    DualImuDiagnostics dualImuDiagnostics() const override { return dual_diag_; }
 
     PoseEstimate currentPose() const override { return pose_; }
 
@@ -296,6 +664,11 @@ private:
             has_prev_imu_ = true;
             prev_imu_ts_ms_ = imu.timestamp_ms;
             prev_raw_yaw_deg_ = imu.yaw_deg;
+            if (align_yaw_on_next_imu_) {
+                yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - DegToRad(imu.yaw_deg));
+                align_yaw_on_next_imu_ = false;
+                return 0.0;
+            }
             const double direct_yaw = WrapToPi(DegToRad(imu.yaw_deg) + yaw_offset_rad_);
             dyaw_rad = WrapToPi(direct_yaw - pose_.sensor_yaw_rad);
             pose_.sensor_yaw_rad = direct_yaw;
@@ -472,6 +845,14 @@ private:
                     p.weight *= std::exp(-0.22 * std::min(pen, 4.5));
                     if (config_.enable_corridor_heading_aid && walking_straight) {
                         p.weight *= corridorHeadingLikelihood(p, map);
+                    }
+                    if (android_anchor_active_) {
+                        // Heavy-tailed magnetic-anchor prior suppresses residual gyro drift even in open halls
+                        // while 0.35 floor guarantees walls/radar override minor magnetic biases.
+                        const double err_mag = WrapToPi(p.yaw_rad - latest_android_map_yaw_rad_);
+                        constexpr double kMagSigmaRad = 0.14;  // ~8 deg
+                        const double p_mag = std::exp(-0.5 * (err_mag / kMagSigmaRad) * (err_mag / kMagSigmaRad));
+                        p.weight *= (0.65 * p_mag + 0.35);
                     }
                     alive_count += 1;
                 } else {
@@ -798,13 +1179,113 @@ private:
         return triggered;
     }
 
+    double androidRawToCcwRad(double yaw_deg) const {
+        return WrapToPi(DegToRad(config_.android_yaw_clockwise ? -yaw_deg : yaw_deg));
+    }
+
+    void ingestAndroidImuSample(const ImuSample& android_imu) {
+        const double cur_ccw = androidRawToCcwRad(android_imu.yaw_deg);
+        const double raw_dyn_g = std::sqrt(
+            android_imu.ax_g * android_imu.ax_g +
+            android_imu.ay_g * android_imu.ay_g +
+            android_imu.az_g * android_imu.az_g) - 1.0;
+
+        if (!android_has_prev_acc_) {
+            android_filtered_acc_ = raw_dyn_g;
+            android_prev1_acc_ = raw_dyn_g;
+            android_prev2_acc_ = raw_dyn_g;
+            android_win_acc_max_ = raw_dyn_g;
+            android_win_acc_min_ = raw_dyn_g;
+            android_recent_dyn_g_ = std::abs(raw_dyn_g);
+            android_has_prev_acc_ = true;
+        } else {
+            constexpr double kAlpha = 0.30;
+            android_filtered_acc_ = kAlpha * raw_dyn_g + (1.0 - kAlpha) * android_filtered_acc_;
+            android_recent_dyn_g_ = std::max(std::abs(android_filtered_acc_), 0.85 * android_recent_dyn_g_);
+        }
+
+        if (!has_android_imu_) {
+            has_android_imu_ = true;
+            prev_android_ts_ms_ = android_imu.timestamp_ms;
+            prev_android_ccw_rad_ = cur_ccw;
+            android_yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - cur_ccw);
+            latest_android_map_yaw_rad_ = pose_.walk_yaw_rad;
+            smooth_android_map_yaw_rad_ = pose_.walk_yaw_rad;
+            latest_android_dyaw_rad_ = 0.0;
+            latest_android_smooth_dyaw_rad_ = 0.0;
+            latest_android_dt_ms_ = 20;
+        } else {
+            const uint64_t dt_ms = (android_imu.timestamp_ms > prev_android_ts_ms_)
+                ? (android_imu.timestamp_ms - prev_android_ts_ms_) : 0;
+            const double new_map_yaw = WrapToPi(cur_ccw + android_yaw_offset_rad_);
+            const double prev_smooth = smooth_android_map_yaw_rad_;
+            // Circular low-pass filter for noise-robust rate gating; unlagged delta preserved for fallback tracking
+            constexpr double kSmoothAlpha = 0.25;
+            smooth_android_map_yaw_rad_ = WrapToPi(
+                prev_smooth + kSmoothAlpha * WrapToPi(new_map_yaw - prev_smooth));
+            if (dt_ms > 0 && dt_ms <= 500) {
+                latest_android_dyaw_rad_ = WrapToPi(
+                    latest_android_dyaw_rad_ + WrapToPi(cur_ccw - prev_android_ccw_rad_));
+                latest_android_smooth_dyaw_rad_ = WrapToPi(
+                    latest_android_smooth_dyaw_rad_ + WrapToPi(smooth_android_map_yaw_rad_ - prev_smooth));
+                latest_android_dt_ms_ = dt_ms;
+            }
+            prev_android_ts_ms_ = android_imu.timestamp_ms;
+            prev_android_ccw_rad_ = cur_ccw;
+            latest_android_map_yaw_rad_ = new_map_yaw;
+        }
+
+        latest_android_sample_ = android_imu;
+        android_ingested_since_update_ = true;
+    }
+
+    bool detectAndroidFallbackPeakStep(const ImuSample& imu, double& step_len_m) {
+        android_win_acc_max_ = std::max(android_win_acc_max_, android_filtered_acc_);
+        android_win_acc_min_ = std::min(android_win_acc_min_, android_filtered_acc_);
+
+        constexpr double kPeakThresholdG = 0.15;
+        constexpr double kMinPeakToValleyG = 0.20;
+        constexpr uint64_t kMinStepIntervalMs = 280;
+
+        const bool is_local_peak = (android_prev1_acc_ > android_prev2_acc_) &&
+                                   (android_prev1_acc_ >= android_filtered_acc_);
+        const bool refractory_ok = !has_last_android_step_ ||
+            (imu.timestamp_ms >= last_android_step_ts_ms_ &&
+             (imu.timestamp_ms - last_android_step_ts_ms_) >= kMinStepIntervalMs);
+
+        bool triggered = false;
+        if (is_local_peak &&
+            android_prev1_acc_ >= kPeakThresholdG &&
+            (android_win_acc_max_ - android_win_acc_min_) >= kMinPeakToValleyG &&
+            refractory_ok) {
+            const double span = std::max(0.05, android_win_acc_max_ - android_win_acc_min_);
+            if (has_primary_step_len_) {
+                // Transfer learned user stride length from primary JY61P/DL gait before dropout
+                const double amp_mod = std::clamp(std::pow(span / 0.52, 0.25), 0.78, 1.22);
+                step_len_m = std::clamp(recent_primary_step_len_m_ * amp_mod, 0.30, 0.90);
+            } else {
+                step_len_m = std::clamp(config_.weinberg_k * std::pow(span, 0.25), 0.30, 0.90);
+            }
+            android_win_acc_max_ = android_filtered_acc_;
+            android_win_acc_min_ = android_filtered_acc_;
+            triggered = true;
+        }
+
+        android_prev2_acc_ = android_prev1_acc_;
+        android_prev1_acc_ = android_filtered_acc_;
+        return triggered;
+    }
+
     void validateRadarRaw(const ImuSample& imu,
                           const RadarSample& radar,
                           RadarValidity& out_validity,
                           double& out_horiz_m) const {
         RadarMountMode mode = config_.radar_mount_mode;
-        if (imu.source == ImuSource::WaistExternalImu &&
-            mode == RadarMountMode::CanePitchCompensated) {
+        if (imu.source == ImuSource::AndroidPhoneImu) {
+            // Android tablet pitch does not represent cane/waist radar pitch!
+            mode = RadarMountMode::IndependentUnaligned;
+        } else if (imu.source == ImuSource::WaistExternalImu &&
+                   mode == RadarMountMode::CanePitchCompensated) {
             mode = RadarMountMode::WaistHorizontal;
         }
 
@@ -871,6 +1352,7 @@ private:
     PoseEstimate pose_;
     double yaw_offset_rad_{0.0};
     double prev_raw_yaw_deg_{0.0};
+    bool align_yaw_on_next_imu_{false};
     bool has_prev_imu_{false};
     uint64_t prev_imu_ts_ms_{0};
 
@@ -886,6 +1368,8 @@ private:
     double win_acc_min_{0.0};
     uint64_t last_step_ts_ms_{0};
     bool has_last_step_{false};
+    uint64_t last_android_step_ts_ms_{0};
+    bool has_last_android_step_{false};
     uint64_t last_radar_update_ms_{0};
     bool has_radar_update_{false};
     double accum_radar_dyaw_rad_{0.0};
@@ -893,6 +1377,40 @@ private:
 
     std::mt19937 rng_;
     std::vector<Particle> particles_;
+
+    // Dual-IMU fusion state (External JY61P + Android 9-axis ImuCollector)
+    bool has_android_imu_{false};
+    bool android_ingested_since_update_{false};
+    ImuSample latest_android_sample_{};
+    double android_yaw_offset_rad_{0.0};
+    double prev_android_ccw_rad_{0.0};
+    uint64_t prev_android_ts_ms_{0};
+    double latest_android_map_yaw_rad_{0.0};
+    double smooth_android_map_yaw_rad_{0.0};
+    double smooth_jy_map_yaw_rad_{0.0};
+    double latest_android_dyaw_rad_{0.0};
+    double latest_android_smooth_dyaw_rad_{0.0};
+    uint64_t latest_android_dt_ms_{0};
+
+    bool android_has_prev_acc_{false};
+    double android_filtered_acc_{0.0};
+    double android_prev1_acc_{0.0};
+    double android_prev2_acc_{0.0};
+    double android_win_acc_max_{0.0};
+    double android_win_acc_min_{0.0};
+    double android_recent_dyn_g_{0.0};
+    double recent_primary_step_len_m_{0.60};
+    bool has_primary_step_len_{false};
+
+    uint64_t jy61p_stale_ms_{0};
+    uint64_t android_stale_ms_{0};
+    bool jy61p_was_offline_{false};
+    bool android_was_offline_{false};
+    uint64_t mag_cooldown_ms_{0};
+    uint64_t android_clean_ms_{0};
+    bool android_anchor_active_{false};
+    double ema_rate_diff_deg_s_{0.0};
+    DualImuDiagnostics dual_diag_{};
 };
 
 std::unique_ptr<ILocalizationEngine> CreateLocalizationEngine(const AlgorithmConfig& cfg) {

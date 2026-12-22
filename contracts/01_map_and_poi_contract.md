@@ -1,7 +1,7 @@
 # 接口契约一：SLAM 二维栅格地图与语义 POI 规范（01_map_and_poi_contract）
 
 > **生产方**：成员 1（`01_slam_and_algo/slam_rtabmap/`，Astra Pro + RTAB-Map 离线建图）  
-> **消费方**：成员 1（C++ 地图加载与 A* 规划）、成员 3（Qt 大屏加载渲染底图并中转给手机）、成员 4（鸿蒙端同步显示底图与目的地按钮）
+> **消费方**：成员 1（C++ 地图加载与 A* 规划）、成员 3（Qt 大屏加载渲染底图并中转给手机）、成员 4（Android 端同步显示底图与目的地按钮）
 
 ---
 
@@ -72,6 +72,6 @@ free_thresh: 0.196
 
 ## 三、 跨端底图自动同步约定（成员 3 $\rightarrow$ 成员 4 省心技巧）
 
-为了让成员 4 的鸿蒙 App 无需手动往手机里拷贝 `.pgm` 文件就能同步显示同一张 2D 栅格地图：
-- **成员 3（Qt 中转端）**：加载 `map.pgm` 生成 `QImage` 后，将其编码为 PNG 格式的 Base64 字符串（一张 $320 \times 200$ 的三色栅格 PNG 仅约 **`2 KB ~ 5 KB`**！），放入 WebSocket 首包 `scene_meta.mapPngBase64` 发送给鸿蒙端。
-- **成员 4（鸿蒙端）**：收到 `scene_meta` 后直接用鸿蒙 `Image("data:image/png;base64," + frame.mapPngBase64)` 作为底层背景，再在上方 `Canvas` 叠加绘制路线和障碍物即可！
+为了让成员 4 的 Android App 无需手动往手机里拷贝 `.pgm` 文件就能同步显示同一张 2D 栅格地图：
+- **成员 3（Qt 中转端）**：加载 `map.pgm` 生成 `QImage` 后，将其编码为 PNG 格式的 Base64 字符串（一张 $320 \times 200$ 的三色栅格 PNG 仅约 **`2 KB ~ 5 KB`**！），放入 WebSocket 首包 `scene_meta.mapPngBase64` 发送给 Android 端。
+- **成员 4（Android 端）**：收到 `scene_meta` 后通过 `Base64.decode` + `BitmapFactory.decodeByteArray` 解码为底图（View `ImageView` 或 Jetpack Compose `Image`），再在同尺寸透明 `Canvas` 叠加绘制路线和障碍物即可！

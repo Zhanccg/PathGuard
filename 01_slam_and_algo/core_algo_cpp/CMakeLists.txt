@@ -16,6 +16,7 @@ endif()
 add_library(pathguard_algo STATIC
     src/map/Costmap2D.cpp
     src/localization/PdrMapMatcher.cpp
+    src/localization/IndoorOutdoorFusion.cpp
     src/planning/DynamicAStarPlanner.cpp
 )
 
@@ -36,4 +37,11 @@ add_executable(pathguard_localization_benchmark
 )
 target_link_libraries(pathguard_localization_benchmark PRIVATE pathguard_algo)
 add_test(NAME PathGuardLocalizationBenchmark COMMAND pathguard_localization_benchmark
+    "${CMAKE_CURRENT_SOURCE_DIR}/../slam_rtabmap/maps/corridor_demo.yaml")
+
+add_executable(pathguard_fusion_benchmark
+    tests/test_fusion_benchmark.cpp
+)
+target_link_libraries(pathguard_fusion_benchmark PRIVATE pathguard_algo)
+add_test(NAME PathGuardFusionBenchmark COMMAND pathguard_fusion_benchmark
     "${CMAKE_CURRENT_SOURCE_DIR}/../slam_rtabmap/maps/corridor_demo.yaml")

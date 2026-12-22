@@ -41,11 +41,78 @@ struct MapMetaInfo {
     double origin_y_m{0.0};
 };
 
-/** 统一 IMU 安装来源：兼容 [导盲杖 JY61P]、[鸿蒙手机自带 IMU] 与 [腰部佩戴 JY61P] */
+/** 统一 IMU 传感来源：支持外置 JY61P（腰部/导盲杖）与 Android 移动端自带 9 轴 IMU 融合 */
 enum class ImuSource : uint8_t {
     CaneExternalImu  = 0,  ///< 导盲杖内 JY61P (需考虑杖体倾斜安装角度补偿)
-    HarmonyPhoneImu  = 1,  ///< 0成本备选方案：鸿蒙手机自带 IMU
-    WaistExternalImu = 2   ///< 腰部佩戴 JY61P（用于深度学习步态模型与主航向估计）
+    AndroidPhoneImu  = 1,  ///< Android 平板/手机自带 IMU (ImuCollector.java -> phone_imu，9轴含磁力计)
+    HarmonyPhoneImu  = 1,  ///< 历史兼容别名，保证旧版 Qt 模板源码零改动编译
+    WaistExternalImu = 2   ///< 腰部佩戴 JY61P（推荐主模式：用于深度学习步态模型与高频主航向估计）
+};
+
+/** 室内双 IMU 融合运行模式（外置 JY61P + Android 自带 IMU 实时融合与断连互备） */
+enum class DualImuFusionMode : uint8_t {
+    Jy61pOnly          = 0,  ///< 仅外置 JY61P 在线
+    AndroidImuFallback = 1,  ///< 外置 JY61P 断流，无缝切至 Android 自带 IMU 兜底续跑
+    DualImuFused       = 2,  ///< 双 IMU 均在线：JY61P 高频抗磁干扰 + Android 9轴无漂移航向锚定
+    BothUnavailable    = 3   ///< 双源均断流：触发安全暂停（nav_paused=true）
+};
+
+/** 室内外定位融合环境状态机（带滞回防抖，避免出入口反复跳变） */
+enum class NavigationEnvironmentMode : uint8_t {
+    Indoor     = 0,  ///< 室内精导模式：以 MCL-PDR + 地图/雷达为绝对主源
+    Transition = 1,  ///< 建筑出入口过渡区：室内 MCL-PDR 与室外高德平滑加权交接
+    Outdoor    = 2   ///< 室外模式：以高德 AMap 定位 + 步态航位平滑插值为主源
+};
+
+/** 地理经纬度坐标（与高德 Android SDK AMapLocation 一致，中国区默认 GCJ-02） */
+struct GeoPoint {
+    double lat_deg{0.0};
+    double lon_deg{0.0};
+};
+
+/** 来自队友 Android 端 AmapPanel.java 的高德定位样本 */
+struct AmapLocationSample {
+    uint64_t timestamp_ms{0};
+    double lat_deg{0.0};
+    double lon_deg{0.0};
+    double accuracy_m{999.0};    ///< 高德定位精度半径（米）；室外 GPS 常 3~12m，室内常 >25m
+    double bearing_deg{0.0};     ///< 运动方位角（度，正北为 0°，顺时针为正）
+    double speed_m_s{0.0};       ///< 地面速度（m/s）
+    int location_type{0};        ///< 高德类型：1=GPS, 5=WiFi, 6=基站, 4=缓存, 2=上次
+    int error_code{0};           ///< 0 表示高德定位成功
+    bool valid{false};
+    std::string address;         ///< 可选中文街道地址文本
+};
+
+/** 室内 2D 栅格地图 {W} 与地理坐标系 (GCJ-02) 的锚定标定参数 */
+struct GeoAnchorConfig {
+    bool enabled{false};
+    double anchor_map_x_m{0.0};      ///< 锚点在室内地图 {W} 中的 X 坐标（米）
+    double anchor_map_y_m{0.0};      ///< 锚点在室内地图 {W} 中的 Y 坐标（米）
+    double anchor_lat_deg{0.0};      ///< 锚点对应的地理纬度（度）
+    double anchor_lon_deg{0.0};      ///< 锚点对应的地理经度（度）
+    double map_x_azimuth_deg{90.0};  ///< 室内地图 +X 轴对应的正北顺时针方位角（90°=+X朝正东，0°=+X朝正北）
+};
+
+/** 建筑出入口地理门户：用于室内外平滑过渡与室外进室内自动初始化 MCL-PDR */
+struct EntrancePortal {
+    std::string id;
+    std::string name;
+    double x_m{0.0};                 ///< 出入口中心在室内地图 {W} 中的 X（米）
+    double y_m{0.0};                 ///< 出入口中心在室内地图 {W} 中的 Y（米）
+    double radius_m{2.5};            ///< 过渡区半径（米）
+    double inward_yaw_rad{0.0};      ///< 从室外步入室内的默认朝向（地图 {W} 逆时针弧度）
+};
+
+/** 双 IMU 融合实时诊断信息（供 Qt 大屏仪表盘监控） */
+struct DualImuDiagnostics {
+    DualImuFusionMode mode{DualImuFusionMode::Jy61pOnly};
+    bool jy61p_online{false};
+    bool android_imu_online{false};
+    bool magnetic_disturbance_detected{false};  ///< true 表示检测到铁门/电梯等磁干扰，已自动隔离安卓磁航向
+    double heading_innovation_deg{0.0};         ///< 安卓对齐航向与 JY61P 航向的瞬时残差（度）
+    double android_heading_weight{0.0};         ///< 当前帧实际采用的安卓航向融合权重 [0, 1]
+    double android_map_yaw_deg{0.0};            ///< 经符号修正与初始对齐后的安卓地图航向（度）
 };
 
 /** 毫米波雷达与 IMU 的安装姿态关系 */
@@ -151,6 +218,24 @@ struct LocalizationOutput {
     RadarValidity radar_validity{RadarValidity::InvalidTimeoutOrNoData};
     GaitActivity current_activity{GaitActivity::Unknown};
     bool nav_paused{false};       ///< 传感器断流/重启预热期间置 true，提示暂停导航指令
+    // v2.4 室内双 IMU 融合诊断字段（外置 JY61P + Android 自带 IMU）
+    DualImuDiagnostics dual_imu;
+};
+
+/** 室内 MCL-PDR × 室外高德 AMap 融合输出（统一推送至 Qt 大屏与 Android 端） */
+struct FusedNavigationPose {
+    NavigationEnvironmentMode env_mode{NavigationEnvironmentMode::Indoor};
+    bool env_mode_switched{false};       ///< 本帧是否刚刚完成室内外模式切换
+    double indoor_blend_weight{1.0};     ///< 室内 MCL-PDR 权重 [0.0=纯室外, 1.0=纯室内]
+    PoseEstimate map_pose;               ///< 统一地图坐标系 {W} 位姿（米/弧度，室内精导与过渡区主坐标）
+    GeoPoint geo_pose;                   ///< 同步映射的地理经纬度（供 Android 高德地图同步显示室内外连续轨迹）
+    double geo_accuracy_m{0.15};         ///< 当前融合定位综合精度估计（米）
+    bool amap_valid{false};              ///< 本帧高德信号是否有效
+    bool indoor_reseeded_from_amap{false};  ///< 室外步入建筑入口时是否触发了室内 MCL-PDR 自动初始化
+    bool geo_consistency_warning{false}; ///< 室内高德与 MCL-PDR 持续大幅偏离时的只读告警（不强拉室内精度）
+    std::string active_portal_name;      ///< 当前所处建筑出入口名称（若在过渡区）
+    std::string mode_hint_tts;           ///< 模式切换时生成的自然语言播报提示
+    DualImuDiagnostics dual_imu;         ///< 附带室内双 IMU 融合状态
 };
 
 enum class AlertLevel : uint8_t {
@@ -209,6 +294,19 @@ struct AlgorithmConfig {
     double initial_yaw_std_deg{2.5};
     double initial_stride_scale_std{0.06};
     uint32_t localization_rng_seed{2026};
+    // v2.4 室内双 IMU 融合配置（JY61P + Android ImuCollector phone_imu）
+    bool enable_dual_imu_fusion{true};
+    bool android_yaw_clockwise{true};            ///< Android SensorManager.getOrientation() 方位角为顺时针为正，需取反对齐 ROS 逆时针
+    uint64_t imu_dropout_timeout_ms{350};        ///< 单路 IMU 超过该时长无新帧则自动降级/互备
+    double dual_imu_android_inc_weight{0.25};    ///< 双源洁净时安卓航向增量的互补权重 [0, 0.5]
+    double dual_imu_max_yaw_rate_diff_deg_s{18.0};   ///< 双 IMU 角速度差门限：超过即判磁干扰/甩手
+    double dual_imu_max_heading_innovation_deg{16.0}; ///< 安卓绝对航向残差门限：超过即隔离磁干扰
+    uint64_t dual_imu_mag_cooldown_ms{1500};     ///< 检出磁干扰后的隔离冷却时长（毫秒）
+    // v2.4 室内外融合（MCL-PDR × 高德 AMap）滞回切换配置
+    double outdoor_enter_accuracy_m{12.0};       ///< 高德精度 <=12m 且处于室外/出口，计入切室外证据
+    double indoor_enter_accuracy_m{25.0};        ///< 高德精度 >=25m 或进入室内区域，计入切室内证据
+    int env_switch_confirm_frames{3};            ///< 连续满足帧数后才完成室内外切换，杜绝门窗处乒乓抖动
+    uint64_t amap_timeout_ms{6000};              ///< 高德定位超时阈值（默认 2s 周期，3 周期无新包判失效）
 };
 
 }  // namespace pathguard
