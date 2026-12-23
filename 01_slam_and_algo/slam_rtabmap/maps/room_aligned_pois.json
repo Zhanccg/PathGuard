@@ -1,0 +1,37 @@
+{
+  "scene_id": "room_aligned",
+  "scene_name": "实验室房间地图（对齐版）",
+  "map_yaml": "room_aligned.yaml",
+  "default_start": {
+    "x_m": 0.06,
+    "y_m": 0.53,
+    "init_yaw_deg": 0.0,
+    "description": "房间左侧入口附近起点"
+  },
+  "pois": [
+    {
+      "id": "poi_room_a",
+      "name": "房间区域 A",
+      "category": "room",
+      "x_m": 2.90,
+      "y_m": 3.73,
+      "voice_hint": "已到达房间区域 A"
+    },
+    {
+      "id": "poi_room_b",
+      "name": "房间区域 B",
+      "category": "room",
+      "x_m": 4.11,
+      "y_m": 0.93,
+      "voice_hint": "已到达房间区域 B"
+    },
+    {
+      "id": "poi_room_c",
+      "name": "房间区域 C",
+      "category": "room",
+      "x_m": 4.21,
+      "y_m": -2.77,
+      "voice_hint": "已到达房间区域 C"
+    }
+  ]
+}

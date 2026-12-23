@@ -172,6 +172,7 @@ struct RadarSample {
     uint64_t timestamp_ms{0};
     uint16_t dist_cm{999};  ///< 999 表示前方无障碍物
     uint8_t state{0};       ///< 0=无障碍, 1=运动/突发障碍, 2=静止障碍
+    double azimuth_deg{0.0}; ///< 雷达目标相对法线的水平偏角（deg，右正左负；契约 02 `"ang"`，范围 -28~+28，无障碍时为 0）
 };
 
 /** ONNX Runtime / Python 步态识别模型实时输出（每 100ms 产生一次更新） */

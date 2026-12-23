@@ -1,29 +1,1050 @@
 #include "hub/DisplayHubController.h"
+#include "network/CaneUdpReceiver.h"
+#include "network/AndroidWsHub.h"
+
+#include <QBuffer>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPainter>
+#include <QTextStream>
+#include <QTimer>
+#include <QVariantMap>
+#include <cmath>
+#include <cctype>
 
 namespace pathguard {
 
-DisplayHubController::DisplayHubController(QObject* parent)
-    : QObject(parent),
-      map_engine_(CreateGridMapEngine()),
-      loc_engine_(CreateLocalizationEngine(cfg_)),
-      planner_(CreatePathPlanner(cfg_)) {}
+namespace {
 
-bool DisplayHubController::loadScene(const QString& poiJsonPath) {
-    (void)poiJsonPath;
-    // TODO(成员 3): 加载 .pgm/.yaml 生成底图及 Base64 PNG，同步下发 scene_meta 给鸿蒙端
+bool parseYamlMap(const QString& yamlPath,
+                  QString& imageName,
+                  double& resolution,
+                  double& originX,
+                  double& originY) {
+    QFile f(yamlPath);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
+    QTextStream ts(&f);
+    while (!ts.atEnd()) {
+        const QString line = ts.readLine().trimmed();
+        if (line.startsWith(QStringLiteral("image:"))) {
+            imageName = line.mid(6).trimmed();
+        } else if (line.startsWith(QStringLiteral("resolution:"))) {
+            resolution = line.mid(11).trimmed().toDouble();
+        } else if (line.startsWith(QStringLiteral("origin:"))) {
+            QString v = line.mid(7).trimmed();
+            v.remove('[');
+            v.remove(']');
+            const auto parts = v.split(',', Qt::SkipEmptyParts);
+            if (parts.size() >= 2) {
+                originX = parts[0].trimmed().toDouble();
+                originY = parts[1].trimmed().toDouble();
+            }
+        }
+    }
     return true;
 }
 
-void DisplayHubController::startNavTo(double xM, double yM, const QString& goalName) {
-    (void)goalName;
-    const auto res = planner_->plan(pose_, Point2M{xM, yM}, *map_engine_, false);
-    latest_voice_text_ = QString::fromStdString(res.initial_guidance.tts_text);
+bool loadPgmImage(const QString& path, QImage& out) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    const QByteArray data = f.readAll();
+
+    int pos = 0;
+    auto nextToken = [&](QString& tok) -> bool {
+        while (pos < data.size()) {
+            const char c = data[pos];
+            if (c == '#') {
+                while (pos < data.size() && data[pos] != '\n') ++pos;
+            } else if (std::isspace(static_cast<unsigned char>(c))) {
+                ++pos;
+            } else {
+                break;
+            }
+        }
+        if (pos >= data.size()) return false;
+        const int start = pos;
+        while (pos < data.size() &&
+               !std::isspace(static_cast<unsigned char>(data[pos])) &&
+               data[pos] != '#') {
+            ++pos;
+        }
+        tok = QString::fromLatin1(data.mid(start, pos - start));
+        return true;
+    };
+
+    QString magic, ws, hs, maxs;
+    if (!nextToken(magic) || !nextToken(ws) ||
+        !nextToken(hs) || !nextToken(maxs)) {
+        return false;
+    }
+    const int w = ws.toInt();
+    const int h = hs.toInt();
+    const int maxv = maxs.toInt();
+    if (w <= 0 || h <= 0) return false;
+
+    QImage img(w, h, QImage::Format_RGB32);
+
+    auto colorOf = [](int val) -> QColor {
+        if (val >= 250) return QColor(245, 245, 245); // free
+        if (val <= 50) return QColor(15, 15, 15);     // occupied
+        return QColor(140, 140, 140);                 // unknown
+    };
+
+    if (magic == QStringLiteral("P2")) {
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                QString tok;
+                if (!nextToken(tok)) return false;
+                img.setPixelColor(x, y, colorOf(tok.toInt()));
+            }
+        }
+    } else if (magic == QStringLiteral("P5")) {
+        // 跳过 maxval 后一个空白
+        if (pos < data.size() &&
+            std::isspace(static_cast<unsigned char>(data[pos]))) {
+            ++pos;
+        }
+        const int bytesPer = (maxv > 255) ? 2 : 1;
+        const int need = w * h * bytesPer;
+        if (data.size() - pos < need) return false;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                int val = 0;
+                if (bytesPer == 1) {
+                    val = static_cast<unsigned char>(data[pos++]);
+                } else {
+                    val = (static_cast<unsigned char>(data[pos]) << 8) |
+                          static_cast<unsigned char>(data[pos + 1]);
+                    pos += 2;
+                }
+                img.setPixelColor(x, y, colorOf(val));
+            }
+        }
+    } else {
+        return false;
+    }
+
+    out = img;
+    return true;
+}
+
+const char* gaitActivityName(GaitActivity a) {
+    switch (a) {
+        case GaitActivity::Walk: return "walk";
+        case GaitActivity::SlowWalk: return "slow_walk";
+        case GaitActivity::ShortStep: return "short_step";
+        case GaitActivity::Turn: return "turn";
+        case GaitActivity::Stop: return "stop";
+        case GaitActivity::Shake: return "shake";
+        case GaitActivity::StartStop: return "start_stop";
+        default: return "unknown";
+    }
+}
+
+AlgorithmConfig makeHubConfig() {
+    AlgorithmConfig cfg;
+    cfg.enable_particle_filter = true;
+    cfg.enable_zupt_gyro_calibration = true;
+    cfg.enable_radar_localization_aid = true;
+    cfg.enable_corridor_heading_aid = true;
+    cfg.step_source = StepInputSource::LegacyPeakDetector;
+    // PC 端无法自动获知雷达到底是杖装/腰装还是独立安装，默认按独立安装处理，
+    // 避免因缺少 mount 标记和俯仰补偿角度不匹配导致雷达测距被误判为无效。
+    cfg.radar_mount_mode = RadarMountMode::IndependentUnaligned;
+    return cfg;
+}
+
+}  // namespace
+
+DisplayHubController::DisplayHubController(QObject* parent)
+    : QObject(parent),
+      cfg_(makeHubConfig()),
+      gait_inferencer_(std::make_unique<GaitInferencer>()),
+      map_engine_(CreateGridMapEngine()),
+      loc_engine_(CreateLocalizationEngine(cfg_)),
+      planner_(CreatePathPlanner(cfg_)) {
+    QString gaitModelPath = qEnvironmentVariable("PATHGUARD_GAIT_MODEL");
+    if (gaitModelPath.isEmpty()) {
+#ifdef PATHGUARD_SOURCE_DIR
+        gaitModelPath = QStringLiteral(PATHGUARD_SOURCE_DIR) +
+            "/01_slam_and_algo/gait_recognition/onnx_demo_bundle/gait_model.onnx";
+#endif
+    }
+    QString gaitMetaPath = qEnvironmentVariable("PATHGUARD_GAIT_META");
+    if (gaitMetaPath.isEmpty()) {
+#ifdef PATHGUARD_SOURCE_DIR
+        gaitMetaPath = QStringLiteral(PATHGUARD_SOURCE_DIR) +
+            "/01_slam_and_algo/gait_recognition/onnx_demo_bundle/model_meta.json";
+#endif
+    }
+    if (!gaitModelPath.isEmpty() &&
+        gait_inferencer_->load(gaitModelPath, gaitMetaPath)) {
+        gait_model_active_ = true;
+        cfg_.step_source = StepInputSource::DeepLearningGait;
+    } else {
+        gait_model_active_ = false;
+        cfg_.step_source = StepInputSource::LegacyPeakDetector;
+    }
+    const QString mountEnv = qEnvironmentVariable("PATHGUARD_RADAR_MOUNT_MODE").toLower();
+    if (mountEnv == QStringLiteral("independent") ||
+        mountEnv == QStringLiteral("independent_unaligned") ||
+        mountEnv == QStringLiteral("unaligned")) {
+        cfg_.radar_mount_mode = RadarMountMode::IndependentUnaligned;
+        radar_mount_override_ = cfg_.radar_mount_mode;
+        has_radar_mount_override_ = true;
+    } else if (mountEnv == QStringLiteral("waist") ||
+               mountEnv == QStringLiteral("waist_horizontal")) {
+        cfg_.radar_mount_mode = RadarMountMode::WaistHorizontal;
+        radar_mount_override_ = cfg_.radar_mount_mode;
+        has_radar_mount_override_ = true;
+    } else if (mountEnv == QStringLiteral("cane") ||
+               mountEnv == QStringLiteral("cane_pitch_compensated")) {
+        cfg_.radar_mount_mode = RadarMountMode::CanePitchCompensated;
+        radar_mount_override_ = cfg_.radar_mount_mode;
+        has_radar_mount_override_ = true;
+    }
+    loc_engine_->updateConfig(cfg_);
+
+    auto* nav_timer = new QTimer(this);
+    nav_timer->setInterval(100); // 契约 04 常规 10Hz
+    connect(nav_timer, &QTimer::timeout,
+            this, &DisplayHubController::onNavStateTimer);
+    nav_timer->start();
+}
+
+void DisplayHubController::bindNetwork(CaneUdpReceiver* cane,
+                                       AndroidWsHub* android) {
+    cane_udp_ = cane;
+    android_ws_ = android;
+
+    if (cane_udp_) {
+        connect(cane_udp_, &CaneUdpReceiver::canePacketReceived,
+                this, &DisplayHubController::onCanePacket);
+        connect(cane_udp_, &CaneUdpReceiver::onlineChanged,
+                this, &DisplayHubController::onCaneOnlineChanged);
+    }
+
+    if (android_ws_) {
+        connect(android_ws_, &AndroidWsHub::phoneImuReceived,
+                this, &DisplayHubController::onPhoneImu);
+        connect(android_ws_, &AndroidWsHub::clientCmdReceived,
+                this, &DisplayHubController::onAndroidCmd);
+        connect(android_ws_, &AndroidWsHub::clientConnectionChanged,
+                this, &DisplayHubController::onAndroidOnlineChanged);
+    }
+}
+
+double DisplayHubController::canePacketRateHz() const {
+    return cane_udp_ ? cane_udp_->packetRateHz() : 0.0;
+}
+
+double DisplayHubController::caneThroughputKBps() const {
+    return cane_udp_ ? cane_udp_->throughputKBps() : 0.0;
+}
+
+double DisplayHubController::caneLossRate() const {
+    return cane_udp_ ? cane_udp_->lossRate() : 0.0;
+}
+
+QString DisplayHubController::pointCloudPath() const {
+    QString p = qEnvironmentVariable("PATHGUARD_POINTCLOUD");
+    if (!p.isEmpty() && QFileInfo::exists(p)) return p;
+#ifdef PATHGUARD_SOURCE_DIR
+    p = QStringLiteral(PATHGUARD_SOURCE_DIR) +
+        "/01_slam_and_algo/slam_rtabmap/room_cloud.ply";
+    if (QFileInfo::exists(p)) return p;
+#endif
+    p = QStringLiteral("/home/pegasus/map/pointcloud/room_cloud.ply");
+    if (QFileInfo::exists(p)) return p;
+    return {};
+}
+
+QString DisplayHubController::currentActivity() const {
+    return QString::fromLatin1(gaitActivityName(current_activity_));
+}
+
+QString DisplayHubController::radarValidityText() const {
+    switch (radar_validity_) {
+        case RadarValidity::ValidClear: return QStringLiteral("有效(畅通)");
+        case RadarValidity::ValidObstacle: return QStringLiteral("有效(障碍)");
+        case RadarValidity::InvalidPitchOutOfRange: return QStringLiteral("俯仰超限");
+        case RadarValidity::InvalidTimeoutOrNoData: return QStringLiteral("无数据/超量程");
+        default: return QStringLiteral("未知");
+    }
+}
+
+// ---------------- 契约 01：场景加载 ----------------
+
+void DisplayHubController::resetSceneState() {
+    map_engine_->clearTemporalObstacles();
+    temp_obstacle_records_.clear();
+    temp_obstacles_.clear();
+    activeWaypoints_.clear();
+    planned_path_.clear();
+    has_goal_ = false;
+    goal_x_m_ = 0.0;
+    goal_y_m_ = 0.0;
+    goal_name_.clear();
+    nav_status_ = QStringLiteral("idle");
+    alert_level_ = 0;
+    last_dist_bucket_ = 0;
+    latest_voice_text_.clear();
+    tts_speak_now_ = false;
+    radar_dist_m_ = 9.99;
+    radar_azimuth_deg_ = 0.0;
+    radar_validity_ = RadarValidity::InvalidTimeoutOrNoData;
+    nav_paused_ = false;
+    current_activity_ = GaitActivity::Unknown;
+    step_detected_ = false;
+    map_clamped_ = false;
+    filtered_accel_g_ = 0.0;
+    imu_accel_g_ = 0.0;
+}
+
+bool DisplayHubController::loadScene(const QString& poiJsonPath) {
+    resetSceneState();
+
+    if (poiJsonPath.isEmpty()) {
+        scene_id_ = QStringLiteral("corridor_demo");
+        scene_name_ = QStringLiteral("实验楼三层L型走廊演示区");
+        map_width_px_ = 320;
+        map_height_px_ = 200;
+        resolution_m_ = 0.05;
+        origin_xm_ = 0.0;
+        origin_ym_ = 0.0;
+        pois_.clear();
+        pois_view_.clear();
+
+        default_start_x_m_ = 0.0;
+        default_start_y_m_ = 0.0;
+        default_start_yaw_rad_ = 0.0;
+
+        map_image_ = QImage(map_width_px_, map_height_px_, QImage::Format_RGB32);
+        map_image_.fill(QColor(18, 28, 48));
+        QPainter p(&map_image_);
+        p.setPen(QPen(QColor(80, 120, 180), 1));
+        for (int x = 0; x <= map_image_.width(); x += 16)
+            p.drawLine(x, 0, x, map_image_.height());
+        for (int y = 0; y <= map_image_.height(); y += 16)
+            p.drawLine(0, y, map_image_.width(), y);
+
+        applyCalibration(0.0, 0.0, 0.0);
+        emit mapChanged();
+        emit poseChanged();
+        emit radarChanged();
+        emit navChanged();
+        emit statusChanged();
+        sendSceneMetaToAndroid();
+        return true;
+    }
+
+    QFile jf(poiJsonPath);
+    if (!jf.open(QIODevice::ReadOnly)) {
+        qWarning() << "loadScene: cannot open" << poiJsonPath;
+        return false;
+    }
+    const auto doc = QJsonDocument::fromJson(jf.readAll());
+    if (!doc.isObject()) return false;
+    const auto root = doc.object();
+
+    scene_id_ = root.value("scene_id").toString(QStringLiteral("corridor_demo"));
+    scene_name_ = root.value("scene_name").toString(QStringLiteral("未命名场景"));
+    const QString mapYaml = root.value("map_yaml").toString();
+
+    // 默认起点
+    const auto ds = root.value("default_start").toObject();
+    default_start_x_m_ = ds.value("x_m").toDouble(0.0);
+    default_start_y_m_ = ds.value("y_m").toDouble(0.0);
+    default_start_yaw_rad_ =
+        ds.value("init_yaw_deg").toDouble(0.0) *
+        3.14159265358979323846 / 180.0;
+
+    // POI：契约 01 用 x_m/y_m，契约 04 转 xM/yM
+    pois_.clear();
+    pois_view_.clear();
+    const auto poisArr = root.value("pois").toArray();
+    for (const auto& v : poisArr) {
+        const auto o = v.toObject();
+        QJsonObject p;
+        p["id"] = o.value("id").toString();
+        p["name"] = o.value("name").toString();
+        p["xM"] = o.value("x_m").toDouble();
+        p["yM"] = o.value("y_m").toDouble();
+        pois_.append(p);
+
+        QVariantMap vm;
+        vm["id"] = p.value("id").toVariant();
+        vm["name"] = p.value("name").toVariant();
+        vm["xM"] = p.value("xM").toVariant();
+        vm["yM"] = p.value("yM").toVariant();
+        pois_view_.append(vm);
+    }
+
+    const QFileInfo fi(poiJsonPath);
+    const QDir dir = fi.dir();
+    const QString yamlPath =
+        dir.filePath(mapYaml.isEmpty() ? scene_id_ + ".yaml" : mapYaml);
+
+    const bool mapLoaded =
+        map_engine_->loadFromYaml(yamlPath.toStdString(), cfg_);
+    if (!mapLoaded) {
+        qWarning() << "loadScene: algorithm map load failed" << yamlPath;
+    }
+
+    QString imageName;
+    double res = 0.05, ox = 0.0, oy = 0.0;
+    if (parseYamlMap(yamlPath, imageName, res, ox, oy)) {
+        resolution_m_ = res;
+        origin_xm_ = ox;
+        origin_ym_ = oy;
+    } else {
+        qWarning() << "loadScene: yaml parse failed" << yamlPath;
+        resolution_m_ = 0.05;
+        origin_xm_ = origin_ym_ = 0.0;
+    }
+
+    if (mapLoaded) {
+        const MapMetaInfo meta = map_engine_->metaInfo();
+        if (meta.width_px > 0 && meta.height_px > 0) {
+            map_width_px_ = meta.width_px;
+            map_height_px_ = meta.height_px;
+        }
+        if (meta.resolution_m > 0.0) resolution_m_ = meta.resolution_m;
+        origin_xm_ = meta.origin_x_m;
+        origin_ym_ = meta.origin_y_m;
+    }
+
+    const QString pgmPath =
+        dir.filePath(imageName.isEmpty() ? scene_id_ + ".pgm" : imageName);
+    QImage img;
+    if (loadPgmImage(pgmPath, img)) {
+        map_image_ = img;
+    } else {
+        qWarning() << "loadScene: pgm load failed" << pgmPath;
+        map_image_ = QImage(320, 200, QImage::Format_RGB32);
+        map_image_.fill(QColor(18, 28, 48));
+    }
+    if (map_width_px_ <= 0 || map_height_px_ <= 0) {
+        map_width_px_ = map_image_.width();
+        map_height_px_ = map_image_.height();
+    }
+
+    applyCalibration(default_start_x_m_, default_start_y_m_,
+                     default_start_yaw_rad_);
+
+    emit mapChanged();
+    emit poseChanged();
+    emit radarChanged();
     emit navChanged();
+    emit statusChanged();
+    sendSceneMetaToAndroid();
+    return true;
+}
+
+void DisplayHubController::sendSceneMetaToAndroid() {
+    if (!android_ws_) return;
+
+    QString mapPngBase64;
+    if (!map_image_.isNull()) {
+        QByteArray bytes;
+        QBuffer buf(&bytes);
+        buf.open(QIODevice::WriteOnly);
+        map_image_.save(&buf, "PNG");
+        mapPngBase64 = QString::fromLatin1(bytes.toBase64());
+    }
+
+    android_ws_->sendSceneMeta(
+        scene_id_, scene_name_,
+        map_width_px_, map_height_px_,
+        resolution_m_, origin_xm_, origin_ym_,
+        mapPngBase64,
+        pois_);
+}
+
+void DisplayHubController::applyCalibration(double xM, double yM,
+                                            double yawRad) {
+    // 同步重置成员 1 PDR 内部状态，使其以场景起点/校准点为基准
+    if (gait_inferencer_) gait_inferencer_->reset();
+    loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
+    pose_ = loc_engine_->currentPose();
+    step_count_ = static_cast<int>(pose_.step_count);
+    filtered_accel_g_ = 0.0;
+    radar_validity_ = RadarValidity::InvalidTimeoutOrNoData;
+    nav_paused_ = false;
+    current_activity_ = GaitActivity::Unknown;
+    step_detected_ = false;
+    map_clamped_ = false;
+}
+
+// ---------------- 契约 03：4 步传感器流水线 ----------------
+
+void DisplayHubController::processSensor(const ImuSample& imu,
+                                         const RadarSample& radar,
+                                         bool allowReplan) {
+    const uint64_t nowMs =
+        static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
+
+    // Step 1: 衰减清理过期临时障碍物
+    map_engine_->decayTemporalObstacles(nowMs);
+
+    // Step 2: 融合定位 + 雷达转临时障碍判别
+    LocalizationOutput loc;
+    if (gait_model_active_ && gait_inferencer_ && gait_inferencer_->isReady()) {
+        GaitModelOutput gaitOut;
+        gait_inferencer_->processFrame(imu, gaitOut);
+        loc = loc_engine_->updateWithGait(imu, radar, gaitOut, *map_engine_);
+    } else {
+        loc = loc_engine_->update(imu, radar, *map_engine_);
+    }
+    pose_ = loc.pose;
+    filtered_accel_g_ = loc.filtered_accel_mag_g;
+    imu_accel_g_ = std::sqrt(imu.ax_g * imu.ax_g +
+                             imu.ay_g * imu.ay_g +
+                             imu.az_g * imu.az_g);
+    step_count_ = static_cast<int>(pose_.step_count);
+    radar_validity_ = loc.radar_validity;
+    nav_paused_ = loc.nav_paused;
+    current_activity_ = loc.current_activity;
+    step_detected_ = loc.step_detected;
+    map_clamped_ = pose_.map_clamped;
+
+    // 雷达距离与可选方位
+    radar_dist_m_ = (radar.dist_cm >= 900) ? 9.99 : (radar.dist_cm / 100.0);
+    radar_azimuth_deg_ = radar.azimuth_deg;
+
+    emit poseChanged();
+    emit radarChanged();
+
+    // Step 3: 雷达检出动态障碍物 -> 写入临时障碍物
+    if (loc.detected_dynamic_obstacle.has_value()) {
+        const auto& ob = *loc.detected_dynamic_obstacle;
+        map_engine_->upsertTemporalObstacle(ob.x_m, ob.y_m, nowMs);
+        addTempObstacle(ob.x_m, ob.y_m, nowMs);
+    }
+    rebuildTempObstacleList();
+
+    double guideDist = loc.radar_horiz_dist_m;
+    if (guideDist <= 0.0 || guideDist > 9.0) guideDist = radar_dist_m_;
+
+    const bool radarValid =
+        (loc.radar_validity == RadarValidity::ValidClear ||
+         loc.radar_validity == RadarValidity::ValidObstacle);
+    if (!radarValid) {
+        if (!has_radar_mount_override_ &&
+            loc.radar_validity == RadarValidity::InvalidPitchOutOfRange &&
+            cfg_.radar_mount_mode != RadarMountMode::IndependentUnaligned) {
+            radar_mount_override_ = RadarMountMode::IndependentUnaligned;
+            has_radar_mount_override_ = true;
+            cfg_.radar_mount_mode = radar_mount_override_;
+            loc_engine_->updateConfig(cfg_);
+        }
+        // 严禁将雷达失效误当成前方畅通：保留当前报警等级，不做距离降级
+        emit navChanged();
+        return;
+    }
+
+    // 传感器断流/重启重预热期间暂停前进语音与重规划，
+    // 但雷达测距告警仍需更新，避免雷达面板不显示已检测到的障碍点。
+    if (loc.nav_paused) {
+        const bool changed = updateAlertFromDistance(radar_dist_m_, QString());
+        if (changed) publishNavState(true);
+        emit navChanged();
+        return;
+    }
+
+    // Step 4: 检查是否挡住路线 -> 重规划；否则算引导
+    if (has_goal_ && allowReplan) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const bool needReplan =
+            planner_->shouldReplan(pose_, activeWaypoints_, *map_engine_);
+
+        if (needReplan && (now - last_replan_ms_ > 250)) {
+            last_replan_ms_ = now;
+            auto replanRes = planner_->plan(
+                pose_, Point2M{goal_x_m_, goal_y_m_},
+                *map_engine_, true);
+            activeWaypoints_ = replanRes.pruned_waypoints;
+            rebuildPlannedPath();
+            nav_status_ = replanRes.success ? QStringLiteral("replanning")
+                                            : QStringLiteral("blocked");
+
+            const QString tts =
+                QString::fromStdString(replanRes.initial_guidance.tts_text);
+            updateAlertFromDistance(radar_dist_m_, tts);
+            if (!latest_voice_text_.isEmpty()) {
+                setTtsEvent(latest_voice_text_,
+                            (alert_level_ >= 2) ? QStringLiteral("urgent")
+                                                : QStringLiteral("normal"),
+                            true);
+            }
+            emit navChanged();
+            publishNavState(true);
+        } else {
+            if (nav_status_ != QStringLiteral("arrived") &&
+                nav_status_ != QStringLiteral("blocked")) {
+                nav_status_ = QStringLiteral("navigating");
+            }
+            auto guidance = planner_->computeGuidance(
+                pose_, activeWaypoints_, guideDist);
+            const QString tts = QString::fromStdString(guidance.tts_text);
+            const bool changed =
+                updateAlertFromDistance(radar_dist_m_, tts);
+            if (changed) {
+                publishNavState(true);
+            }
+        }
+    } else {
+        const bool changed =
+            updateAlertFromDistance(radar_dist_m_, QString());
+        if (changed) {
+            publishNavState(true);
+        }
+    }
+}
+
+bool DisplayHubController::updateAlertFromDistance(double distM,
+                                                   const QString& plannerText) {
+    int newLevel = 0;
+    QString fallback;
+    QString priority = QStringLiteral("normal");
+
+    if (distM < 0.5) {
+        newLevel = 3;
+        priority = QStringLiteral("urgent");
+        fallback = QStringLiteral("前方 0.5 米内紧急障碍，请立即停步");
+    } else if (distM < 1.2) {
+        newLevel = 2;
+        priority = QStringLiteral("urgent");
+        fallback = QStringLiteral("前方 %1 米有障碍物，请向右绕行")
+                       .arg(distM, 0, 'f', 1);
+    } else if (distM < 2.0) {
+        newLevel = 1;
+        fallback = QStringLiteral("前方有障碍物，请注意");
+    }
+
+    const int newDistBucket = (distM < 0.5) ? 3
+                             : (distM < 1.2) ? 2
+                             : (distM < 2.0) ? 1 : 0;
+    const bool bucketChanged = (newDistBucket != last_dist_bucket_);
+    last_dist_bucket_ = newDistBucket;
+
+    const QString newText = plannerText.isEmpty() ? fallback : plannerText;
+
+    const bool levelChanged = (newLevel != alert_level_);
+    const bool textChanged =
+        !newText.isEmpty() && (newText != latest_voice_text_);
+
+    alert_level_ = newLevel;
+
+    if (textChanged) {
+        setTtsEvent(newText, priority, true);
+    }
+
+    if (levelChanged || textChanged) {
+        emit navChanged();
+    }
+    return levelChanged || bucketChanged;
+}
+
+void DisplayHubController::setTtsEvent(const QString& text,
+                                       const QString& priority,
+                                       bool speakNow) {
+    ++tts_event_id_;
+    latest_voice_text_ = text;
+    tts_priority_ = priority;
+    tts_speak_now_ = speakNow;
+}
+
+// ---------------- 导航 ----------------
+
+void DisplayHubController::startNavTo(double xM, double yM,
+                                      const QString& goalName) {
+    goal_x_m_ = xM;
+    goal_y_m_ = yM;
+    goal_name_ = goalName;
+    has_goal_ = true;
+    nav_status_ = QStringLiteral("navigating");
+
+    auto res = planner_->plan(
+        pose_, Point2M{xM, yM}, *map_engine_, false);
+    if (!res.success) {
+        has_goal_ = false;
+        activeWaypoints_.clear();
+        rebuildPlannedPath();
+        nav_status_ = QStringLiteral("blocked");
+        setTtsEvent(QStringLiteral("无法规划到目标点，请重新选择"),
+                    QStringLiteral("urgent"), true);
+        emit navChanged();
+        publishNavState(true);
+        return;
+    }
+    activeWaypoints_ = res.pruned_waypoints;
+    rebuildPlannedPath();
+
+    const QString tts =
+        QString::fromStdString(res.initial_guidance.tts_text);
+    if (!tts.isEmpty()) {
+        setTtsEvent(tts, QStringLiteral("normal"), true);
+    }
+
+    emit navChanged();
+    publishNavState(true);
+}
+
+void DisplayHubController::pauseNav() {
+    has_goal_ = false;
+    goal_name_.clear();
+    activeWaypoints_.clear();
+    rebuildPlannedPath();
+    nav_status_ = QStringLiteral("idle");
+    setTtsEvent(QStringLiteral("导航已取消"),
+                QStringLiteral("normal"), true);
+    emit navChanged();
+    publishNavState(true);
+}
+
+void DisplayHubController::triggerEmergency() {
+    alert_level_ = 3;
+    nav_status_ = QStringLiteral("blocked");
+    setTtsEvent(QStringLiteral("已触发紧急呼救"),
+                QStringLiteral("urgent"), true);
+    emit navChanged();
+    publishNavState(true);
 }
 
 void DisplayHubController::injectMockObstacle(double xM, double yM) {
-    map_engine_->upsertTemporalObstacle(xM, yM, 0);
+    const uint64_t nowMs =
+        static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
+    map_engine_->upsertTemporalObstacle(xM, yM, nowMs);
+    addTempObstacle(xM, yM, nowMs);
+    rebuildTempObstacleList();
+
+    if (has_goal_) {
+        auto res = planner_->plan(
+            pose_, Point2M{goal_x_m_, goal_y_m_},
+            *map_engine_, true);
+        activeWaypoints_ = res.pruned_waypoints;
+        rebuildPlannedPath();
+        nav_status_ = QStringLiteral("replanning");
+        const QString tts =
+            QString::fromStdString(res.initial_guidance.tts_text);
+        if (!tts.isEmpty()) {
+            setTtsEvent(tts, QStringLiteral("urgent"), true);
+        }
+    }
+
     emit navChanged();
+    publishNavState(true);
+}
+
+void DisplayHubController::injectObstacleAhead() {
+    const double dist = 1.20;
+    const double x = pose_.x_m + dist * std::cos(pose_.walk_yaw_rad);
+    const double y = pose_.y_m + dist * std::sin(pose_.walk_yaw_rad);
+    injectMockObstacle(x, y);
+}
+
+void DisplayHubController::calibrateOrigin() {
+    applyCalibration(default_start_x_m_, default_start_y_m_,
+                     default_start_yaw_rad_);
+    emit poseChanged();
+    emit radarChanged();
+    setTtsEvent(QStringLiteral("已校准当前位置与朝向"),
+                QStringLiteral("normal"), true);
+    emit navChanged();
+    publishNavState(true);
+}
+
+// ---------------- 临时障碍与路径 QML 列表 ----------------
+
+void DisplayHubController::addTempObstacle(double x, double y,
+                                           uint64_t nowMs) {
+    for (auto& rec : temp_obstacle_records_) {
+        const double dx = rec.x - x;
+        const double dy = rec.y - y;
+        if (dx * dx + dy * dy < 0.01) {
+            rec.ts = static_cast<qint64>(nowMs);
+            return;
+        }
+    }
+    temp_obstacle_records_.append(
+        {x, y, static_cast<qint64>(nowMs)});
+}
+
+void DisplayHubController::rebuildTempObstacleList() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QList<TempObstacleRecord> alive;
+    for (const auto& rec : temp_obstacle_records_) {
+        if (now - rec.ts <= 5000) alive.append(rec);
+    }
+    temp_obstacle_records_ = alive;
+
+    temp_obstacles_.clear();
+    for (const auto& rec : temp_obstacle_records_) {
+        QVariantMap m;
+        m["x"] = rec.x;
+        m["y"] = rec.y;
+        temp_obstacles_.append(m);
+    }
+}
+
+void DisplayHubController::rebuildPlannedPath() {
+    planned_path_.clear();
+    for (const auto& p : activeWaypoints_) {
+        QVariantMap m;
+        m["x"] = p.x_m;
+        m["y"] = p.y_m;
+        planned_path_.append(m);
+    }
+}
+
+QJsonArray DisplayHubController::pathPointsJson() const {
+    QJsonArray arr;
+    for (const auto& p : activeWaypoints_) {
+        QJsonArray pt;
+        pt.append(p.x_m);
+        pt.append(p.y_m);
+        arr.append(pt);
+    }
+    return arr;
+}
+
+QJsonArray DisplayHubController::tempObstaclesJson() const {
+    QJsonArray arr;
+    for (const auto& v : temp_obstacles_) {
+        const auto m = v.toMap();
+        QJsonArray pt;
+        pt.append(m.value("x").toDouble());
+        pt.append(m.value("y").toDouble());
+        arr.append(pt);
+    }
+    return arr;
+}
+
+double DisplayHubController::calcRemainDistM() const {
+    if (!has_goal_) return 0.0;
+    const double dx = goal_x_m_ - pose_.x_m;
+    const double dy = goal_y_m_ - pose_.y_m;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+QString DisplayHubController::calcVibrationMode() const {
+    if (alert_level_ >= 3) return QStringLiteral("stop_danger");
+    if (alert_level_ == 2) {
+        if (latest_voice_text_.contains(QStringLiteral("左")))
+            return QStringLiteral("avoid_left");
+        return QStringLiteral("avoid_right");
+    }
+    if (alert_level_ == 1) return QStringLiteral("pulse_notice");
+    return QStringLiteral("none");
+}
+
+// ---------------- 契约 04 nav_state ----------------
+
+void DisplayHubController::publishNavState(bool immediate) {
+    (void)immediate;
+
+    if (!android_ws_ || !android_ws_->hasClients()) {
+        tts_speak_now_ = false;
+        return;
+    }
+
+    const double remain = calcRemainDistM();
+    if (has_goal_ && remain < 0.35 &&
+        nav_status_ != QStringLiteral("arrived")) {
+        nav_status_ = QStringLiteral("arrived");
+        setTtsEvent(QStringLiteral("已到达目的地"),
+                    QStringLiteral("normal"), true);
+        emit navChanged();
+    }
+
+    QJsonObject poseObj;
+    poseObj["xM"] = pose_.x_m;
+    poseObj["yM"] = pose_.y_m;
+    poseObj["yawDeg"] = yawDeg();
+    poseObj["stepCount"] = step_count_;
+
+    QJsonObject obsObj;
+    obsObj["frontDistM"] = (radar_dist_m_ >= 9.0) ? 999.0 : radar_dist_m_;
+    obsObj["alertLevel"] = alert_level_;
+
+    QJsonObject ttsObj;
+    ttsObj["eventId"] = tts_event_id_;
+    ttsObj["speakNow"] = tts_speak_now_;
+    ttsObj["priority"] = tts_priority_;
+    ttsObj["text"] = latest_voice_text_;
+
+    QJsonObject navObj;
+    navObj["status"] = nav_status_;
+    navObj["goalName"] = goal_name_;
+    navObj["remainDistM"] = remain;
+    navObj["pathPoints"] = pathPointsJson();
+    navObj["tempObstacles"] = tempObstaclesJson();
+    navObj["tts"] = ttsObj;
+    navObj["vibrationMode"] = calcVibrationMode();
+
+    QJsonObject root;
+    root["timestampMs"] =
+        static_cast<double>(QDateTime::currentMSecsSinceEpoch());
+    root["pose"] = poseObj;
+    root["obstacle"] = obsObj;
+    root["navigation"] = navObj;
+
+    android_ws_->sendNavState(root);
+    tts_speak_now_ = false;
+}
+
+void DisplayHubController::onNavStateTimer() {
+    publishNavState(false);
+}
+
+// ---------------- 鸿蒙上行 ----------------
+
+void DisplayHubController::onAndroidCmd(const QString& action,
+                                        const QJsonObject& payload) {
+    if (action == QStringLiteral("set_destination")) {
+        const double x = payload.value("targetXM").toDouble(0.0);
+        const double y = payload.value("targetYM").toDouble(0.0);
+        QString name = payload.value("poiName").toString();
+        if (name.isEmpty()) name = payload.value("poiId").toString();
+        startNavTo(x, y, name);
+    } else if (action == QStringLiteral("calibrate_origin")) {
+        // 命名规范：payload 可为空对象，此时恢复到场景默认起点；字段仅接受小驼峰
+        double x = default_start_x_m_;
+        double y = default_start_y_m_;
+        double yawDeg = RadToDeg(default_start_yaw_rad_);
+        if (payload.contains("xM")) x = payload.value("xM").toDouble(x);
+        if (payload.contains("yM")) y = payload.value("yM").toDouble(y);
+        if (payload.contains("yawDeg"))
+            yawDeg = payload.value("yawDeg").toDouble(yawDeg);
+
+        applyCalibration(
+            x, y, yawDeg * 3.14159265358979323846 / 180.0);
+        emit poseChanged();
+        emit radarChanged();
+        setTtsEvent(QStringLiteral("已校准当前位置与朝向"),
+                    QStringLiteral("normal"), true);
+        emit navChanged();
+        publishNavState(true);
+    } else if (action == QStringLiteral("cancel_navigation")) {
+        pauseNav();
+    }
+}
+
+void DisplayHubController::syncImuSourceConfig(const ImuSample& imu) {
+    QString mode = QStringLiteral("cane");
+    RadarMountMode mount = RadarMountMode::IndependentUnaligned;
+    switch (imu.source) {
+        case ImuSource::WaistExternalImu:
+            mode = QStringLiteral("waist");
+            mount = RadarMountMode::WaistHorizontal;
+            break;
+        case ImuSource::HarmonyPhoneImu:
+            mode = QStringLiteral("phone");
+            mount = RadarMountMode::IndependentUnaligned;
+            break;
+        case ImuSource::CaneExternalImu:
+        default:
+            mode = QStringLiteral("cane");
+            mount = RadarMountMode::IndependentUnaligned;
+            break;
+    }
+    bool changed = false;
+    if (imu_source_mode_ != mode) {
+        imu_source_mode_ = mode;
+        changed = true;
+    }
+    if (has_radar_mount_override_) {
+        mount = radar_mount_override_;
+    }
+    if (cfg_.radar_mount_mode != mount) {
+        cfg_.radar_mount_mode = mount;
+        loc_engine_->updateConfig(cfg_);
+        changed = true;
+    }
+    if (changed) emit statusChanged();
+}
+
+void DisplayHubController::onPhoneImu(const ImuSample& imu) {
+    last_phone_imu_ = imu;
+    has_phone_imu_ = true;
+    last_imu_yaw_deg_ = imu.yaw_deg;
+
+    if (!android_online_) {
+        android_online_ = true;
+        emit statusChanged();
+    }
+
+    if (!cane_online_ || imu_source_mode_ == QStringLiteral("phone")) {
+        syncImuSourceConfig(imu);
+        // 手机 IMU 单独到达且手杖离线时，用最近雷达帧更新定位（不频繁重规划）
+        if (!cane_online_) {
+            processSensor(imu, last_radar_, false);
+        }
+    }
+}
+
+// ---------------- 手杖 UDP ----------------
+
+void DisplayHubController::onCanePacket(bool hasImu,
+                                        const ImuSample& imu,
+                                        const RadarSample& radar) {
+    if (!cane_online_) {
+        cane_online_ = true;
+        emit statusChanged();
+    }
+
+    last_radar_ = radar;
+
+    ImuSample use_imu = imu;
+    if (hasImu) {
+        use_imu = imu;
+        syncImuSourceConfig(use_imu);
+    } else if (has_phone_imu_) {
+        use_imu = last_phone_imu_;
+        use_imu.source = ImuSource::HarmonyPhoneImu;
+        syncImuSourceConfig(use_imu);
+    } else {
+        syncImuSourceConfig(use_imu);
+    }
+
+    if (hasImu || has_phone_imu_) {
+        last_imu_yaw_deg_ = use_imu.yaw_deg;
+    }
+
+    processSensor(use_imu, radar, true);
+    emit caneTelemetryChanged();
+}
+
+// ---------------- 在线状态 ----------------
+
+void DisplayHubController::onCaneOnlineChanged(bool online) {
+    if (cane_online_ == online) return;
+    cane_online_ = online;
+
+    if (!cane_online_ && android_online_ && has_phone_imu_) {
+        imu_source_mode_ = QStringLiteral("phone");
+    } else if (cane_online_) {
+        imu_source_mode_ = QStringLiteral("cane");
+    }
+    emit statusChanged();
+    emit caneTelemetryChanged();
+}
+
+void DisplayHubController::onAndroidOnlineChanged(bool online) {
+    if (android_online_ != online) {
+        android_online_ = online;
+        emit statusChanged();
+    }
+    // 命名规范：客户端连上后立即补发一次 scene_meta
+    if (online) {
+        sendSceneMetaToAndroid();
+    }
 }
 
 }  // namespace pathguard

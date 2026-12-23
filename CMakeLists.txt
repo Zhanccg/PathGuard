@@ -11,7 +11,7 @@ enable_testing()
 add_subdirectory(01_slam_and_algo/core_algo_cpp)
 
 # 成员 3：Qt 6 (C++/QML/JS) 监控大屏与数据中转中心 (通过 -DPATHGUARD_BUILD_QT_HUB=ON 开启)
-option(PATHGUARD_BUILD_QT_HUB "Build Qt6 display screen and data relay hub (Member 3)" OFF)
+option(PATHGUARD_BUILD_QT_HUB "Build Qt6 display screen and data relay hub (Member 3)" ON)
 if(PATHGUARD_BUILD_QT_HUB)
     add_subdirectory(03_qt_display_hub)
 endif()
