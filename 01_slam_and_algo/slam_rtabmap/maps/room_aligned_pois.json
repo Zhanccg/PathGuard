@@ -5,8 +5,8 @@
   "default_start": {
     "x_m": 0.06,
     "y_m": 0.53,
-    "init_yaw_deg": 0.0,
-    "description": "房间左侧入口附近起点"
+    "init_yaw_deg": 45.0,
+    "description": "房间左侧入口起点（沿 45° 主通道直行，前方 5m 无障碍）"
   },
   "pois": [
     {

@@ -79,6 +79,7 @@ public:
         gyro_z_bias_deg_s_ = 0.0;
         stationary_ms_ = 0;
         zupt_sample_count_ = 0;
+        gravity_mag_g_ = 1.0;
         has_prev_acc_ = false;
         filtered_acc_ = 0.0;
         prev1_acc_ = 0.0;
@@ -644,8 +645,17 @@ private:
         pose_.pitch_deg = imu.pitch_deg;
         pose_.map_clamped = false;
 
-        const double raw_dyn_g = std::sqrt(
-            imu.ax_g * imu.ax_g + imu.ay_g * imu.ay_g + imu.az_g * imu.az_g) - 1.0;
+        const double acc_mag_g = std::sqrt(
+            imu.ax_g * imu.ax_g + imu.ay_g * imu.ay_g + imu.az_g * imu.az_g);
+        // Symmetric DC-blocking gravity baseline (tau ~1.3s @ 50Hz): converges to true static |g|
+        // (e.g. 0.95g ~ 1.05g) even if calibrated mid-stride, without ever locking onto a step peak.
+        if (acc_mag_g >= 0.50 && acc_mag_g <= 2.00) {
+            constexpr double kGravDcAlpha = 0.015;
+            gravity_mag_g_ = std::clamp(
+                (1.0 - kGravDcAlpha) * gravity_mag_g_ + kGravDcAlpha * acc_mag_g,
+                0.85, 1.15);
+        }
+        const double raw_dyn_g = acc_mag_g - gravity_mag_g_;
         if (!has_prev_acc_) {
             filtered_acc_ = raw_dyn_g;
             prev1_acc_ = raw_dyn_g;
@@ -1154,8 +1164,9 @@ private:
         win_acc_max_ = std::max(win_acc_max_, filtered_acc_);
         win_acc_min_ = std::min(win_acc_min_, filtered_acc_);
 
-        constexpr double kPeakThresholdG = 0.16;
-        constexpr double kMinPeakToValleyG = 0.22;
+        // Tuned for real indoor/handheld walking after alpha=0.30 EMA while keeping 0 false steps at rest
+        constexpr double kPeakThresholdG = 0.095;
+        constexpr double kMinPeakToValleyG = 0.15;
         constexpr uint64_t kMinStepIntervalMs = 280;
 
         const bool is_local_peak = (prev1_acc_ > prev2_acc_) && (prev1_acc_ >= filtered_acc_);
@@ -1359,6 +1370,7 @@ private:
     double gyro_z_bias_deg_s_{0.0};
     uint64_t stationary_ms_{0};
     uint64_t zupt_sample_count_{0};
+    double gravity_mag_g_{1.0};
 
     bool has_prev_acc_{false};
     double filtered_acc_{0.0};
