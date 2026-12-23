@@ -34,13 +34,14 @@ __pycache__/
 01_slam_and_algo/gait_recognition/data/
 01_slam_and_algo/gait_recognition/outputs/
 
-# HarmonyOS DevEco Studio
-04_harmony_blind_app/.hvigor/
-04_harmony_blind_app/oh_modules/
-04_harmony_blind_app/**/oh_modules/
-04_harmony_blind_app/**/build/
-04_harmony_blind_app/.idea/
+# Android Studio / Gradle build artifacts
+04_Android_blind_app/**/.gradle/
+04_Android_blind_app/**/build/
+04_Android_blind_app/**/.idea/
 local.properties
+*.apk
+*.aab
+*.gguf
 
 # Hi3861 / OpenHarmony build outputs
 02_hi3861_radar_cane/out/
