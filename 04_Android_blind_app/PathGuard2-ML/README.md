@@ -19,6 +19,15 @@
 
 > 说明：测试集与训练集来自同一生成器的分层切分（同分布），100% 表示领域规则与输出格式被稳定内化，不代表开放域泛化。
 
+### 教室场景重训（当前部署到安卓端的模型）
+- 数据：`dataset_classroom/`，教室 8 地点模板 2500 条 + 动态场景训练 500 条 + 未见场景测试 150 条；`instruction_template.txt` 含 `{{POIS}}`。
+- 训练：939 步 / 约 80 分钟；`eval_loss` 0.00151 → 0.00065 → **0.00039**；LoRA 适配器 `training/output/pathguard2-classroom-lora/final`（37MB）。
+- GGUF Q5_K_M 验证（llama.cpp 本地）：
+  - 教室测试 250 条：完全匹配 **99.2%**（意图 99.2 / JSON 100 / 目的地 100 / 导航全字段 100 / 澄清 100 / 拒答 100）
+  - 未见场景（展厅）150 条：完全匹配 89.3%（意图 100 / 目的地 88.7 / 澄清 38.9 / 拒答 94.4）
+- 详见 `报告/05_模型重训_教室场景.md` 与 `eval/results/classroom_test250_q5km.json`、`dynamic_test150_q5km.json`。
+- 注意：`training/train_classroom_qlora.py` 支持 `RESUME_FROM` 环境变量从 checkpoint 续训（本次中断后自 checkpoint-626 续训完成）。
+
 ## 目录结构
 
 ```

@@ -439,7 +439,6 @@ public class MainActivity extends AppCompatActivity {
         mapCard.setClipToOutline(true);
 
         blindPanel = findViewById(R.id.blind_panel);
-        dashboardPanel = findViewById(R.id.dashboard_panel);
         mapPanel = findViewById(R.id.map_panel);
         memoryPanel = findViewById(R.id.memory_panel);
         blindTalk = findViewById(R.id.blind_talk);
@@ -463,8 +462,6 @@ public class MainActivity extends AppCompatActivity {
         navMapLabel = findViewById(R.id.nav_map_label);
         navMemoryLabel = findViewById(R.id.nav_memory_label);
         btnMapBack = findViewById(R.id.btn_map_back);
-        btnMapResetView = findViewById(R.id.btn_map_reset_view);
-        mapViewIndoor = findViewById(R.id.map_view_indoor);
         tvMapLocationStatus = findViewById(R.id.tv_map_location_status);
 
         backendPanel = findViewById(R.id.backend_panel);
@@ -493,12 +490,11 @@ public class MainActivity extends AppCompatActivity {
         btnSceneMode.setContentDescription("切换室内或室外模式");
         navBlind.setContentDescription("盲用主界面");
         navDashboard.setContentDescription("模型后台数据界面");
-        navMap.setContentDescription("室内地图界面");
+        navMap.setContentDescription("地图与控制界面");
         navMemory.setContentDescription("常去地点记忆库");
         btnType.setContentDescription("打字输入指令");
         btnReport.setContentDescription("播报当前状态，长按切换静音");
         btnDemo.setContentDescription("本地演示模式开关，不需要连接导航服务");
-        btnMapResetView.setContentDescription("复位室内地图视角");
     }
 
     private void setupClicks() {
@@ -533,7 +529,6 @@ public class MainActivity extends AppCompatActivity {
         tvMode.setOnClickListener(v -> setMap3d(!is3d));
         tvReset.setOnClickListener(v -> {
             mapView.resetView();
-            if (mapViewIndoor != null) mapViewIndoor.resetView();
             voice.tapFeedback();
         });
         btnCalibrate.setOnClickListener(v -> requestCalibrate());
@@ -556,10 +551,6 @@ public class MainActivity extends AppCompatActivity {
         navMap.setOnClickListener(v -> switchTab(TAB_MAP));
         navMemory.setOnClickListener(v -> switchTab(TAB_MEMORY));
         btnMapBack.setOnClickListener(v -> switchTab(TAB_BLIND));
-        btnMapResetView.setOnClickListener(v -> {
-            if (mapViewIndoor != null) mapViewIndoor.resetView();
-            voice.tapFeedback();
-        });
         btnMemAdd.setOnClickListener(v -> showAddMemoryDialog());
         btnMemClear.setOnClickListener(v -> confirmClearMemory());
     }
@@ -2505,7 +2496,8 @@ public class MainActivity extends AppCompatActivity {
             }
             currentTab = tab;
             blindPanel.setVisibility(tab == TAB_BLIND ? View.VISIBLE : View.GONE);
-            dashboardPanel.setVisibility(View.GONE); // 原完整仪表盘不再展示；完整页签改为模型后台数据
+            // 原「完整」仪表盘已合并到地图页（view_map.xml），完整页签现在是模型后台数据页
+            if (dashboardPanel != null) dashboardPanel.setVisibility(View.GONE);
             backendPanel.setVisibility(tab == TAB_DASHBOARD ? View.VISIBLE : View.GONE);
             mapPanel.setVisibility(tab == TAB_MAP ? View.VISIBLE : View.GONE);
             memoryPanel.setVisibility(tab == TAB_MEMORY ? View.VISIBLE : View.GONE);
@@ -2513,7 +2505,9 @@ public class MainActivity extends AppCompatActivity {
             if (tab == TAB_MEMORY) {
                 refreshMemoryList();
             } else if (tab == TAB_MAP) {
-                if (mapViewIndoor != null) mapViewIndoor.invalidate();
+                mapView.invalidate();
+                updateCards();
+                updateLatency(lastFrameAt);
             } else if (tab == TAB_DASHBOARD) {
                 updateBackendPanel();
             } else {
@@ -2533,7 +2527,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (tab == TAB_DASHBOARD) {
             speakOnly(prefix + "模型后台数据界面，这里显示本地语义模型运行状态和队友电脑发来的实时导航数据。按返回键或最左边的导航按钮，可以回到盲用主界面。");
         } else if (tab == TAB_MAP) {
-            speakOnly(prefix + "室内地图界面，显示队友电脑发来的室内地图、位置路线和障碍点。按返回键可以回到盲用主界面。");
+            speakOnly(prefix + "地图和导航控制界面。上方是打字、播报、演示和连接状态，左边是室内地图，右边是剩余距离、障碍、目的地列表，底部有校准、定位和结束按钮。按返回键或点返回可以回到盲用主界面。");
         } else {
             int n = memoryStore.getPlaces().size();
             speakOnly(prefix + "常去地点界面，共" + n + "个常去地点。按返回键可以回到盲用主界面。");

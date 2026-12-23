@@ -28,7 +28,7 @@ public final class DemoScene {
     public static Protocol.SceneMeta create() {
         Protocol.SceneMeta f = new Protocol.SceneMeta();
         f.sceneId = "classroom_fake_v2";
-        f.sceneName = "教室演示场地占位地图";
+        f.sceneName = "教室演示场地（内置）";
         f.hasMap = true;
         f.hasPois = true;
         f.mapInfo.widthPx = 250;
@@ -37,10 +37,16 @@ public final class DemoScene {
         f.mapInfo.originXM = 0.0;
         f.mapInfo.originYM = 0.0;
         f.mapPngBase64 = MAP_PNG_BASE64;
+        // 与教室微调数据（dataset_classroom 主场景 8 地点）保持同一套规范名，离线/未连电脑时直接对得上模型
         String[][] pois = {
-            {"poi_front_seat", "前排座位区", "11.5", "20.0"},
-            {"poi_door", "教室门口", "3.3", "1.8"},
-            {"poi_back_window", "后排靠窗座位", "22.0", "22.0"}
+            {"poi_classroom_front_door", "教室前门", "3.3", "1.8"},
+            {"poi_classroom_back_door", "教室后门", "21.5", "2.0"},
+            {"poi_lectern", "讲台", "12.0", "21.8"},
+            {"poi_row1_seats", "第一排座位区", "12.0", "18.0"},
+            {"poi_mid_aisle", "中间过道", "12.0", "11.5"},
+            {"poi_window_seats", "靠窗座位区", "20.5", "12.0"},
+            {"poi_door_seats", "靠门座位区", "3.8", "12.0"},
+            {"poi_back_seats", "后排座位区", "12.0", "5.0"}
         };
         for (String[] p : pois) {
             Protocol.Poi poi = new Protocol.Poi();

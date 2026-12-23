@@ -1,0 +1,3570 @@
+{
+ "metrics": {
+  "n": 250,
+  "intent_acc": 99.2,
+  "json_valid_rate": 100.0,
+  "dest_acc": 100.0,
+  "nav_full_match": 100.0,
+  "clarify_hit_rate": 100.0,
+  "reject_acc": 100.0,
+  "exact_match": 99.2,
+  "latency_avg_ms": 634.3,
+  "latency_p50_ms": 571.3,
+  "latency_max_ms": 1909.7,
+  "total_sec": 158.6
+ },
+ "predictions": [
+  {
+   "input": "麻烦一下，带我到门旁坐位在哪",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 1909.7239971160889
+  },
+  {
+   "input": "带我去最后一排可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 672.3158359527588
+  },
+  {
+   "input": "带我去第一排座位区啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 724.9186038970947
+  },
+  {
+   "input": "帮我前面有没有人或者东西挡路呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 385.36643981933594
+  },
+  {
+   "input": "帮我取消导航好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 327.0401954650879
+  },
+  {
+   "input": "走到坐的位置",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1353.9752960205078
+  },
+  {
+   "input": "第一排座位在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "第一排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "第一排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"第一排座位区\"}",
+   "ms": 590.1963710784912
+  },
+  {
+   "input": "请带我到门口呢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 972.1624851226807
+  },
+  {
+   "input": "最后面怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 535.6936454772949
+  },
+  {
+   "input": "麻烦问一下前方路况怎么样？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 364.9284839630127
+  },
+  {
+   "input": "带我到门旁边那边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 953.7053108215332
+  },
+  {
+   "input": "现在前方有没有障碍",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 362.05148696899414
+  },
+  {
+   "input": "请带我到空座位吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1334.2695236206055
+  },
+  {
+   "input": "前往讲台旁边一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 631.3819885253906
+  },
+  {
+   "input": "请问门旁座位在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠门座位区\"}",
+   "ms": 571.3045597076416
+  },
+  {
+   "input": "那个我不要去了谢谢",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 324.8112201690674
+  },
+  {
+   "input": "前面有东西挡着吗？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 362.931489944458
+  },
+  {
+   "input": "请问一下，走，去讲台前一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 629.8608779907227
+  },
+  {
+   "input": "麻烦问一下我前面有没有东西",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 351.642370223999
+  },
+  {
+   "input": "导航到第一排座位区谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 710.1655006408691
+  },
+  {
+   "input": "帮我带我去二楼啊",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 513.1077766418457
+  },
+  {
+   "input": "呃现在几点了可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 498.98433685302734
+  },
+  {
+   "input": "前往最后面",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 675.4591464996338
+  },
+  {
+   "input": "帮我有没有障碍物挡着谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 348.9840030670166
+  },
+  {
+   "input": "麻烦一下，带我去后排座为",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 717.7331447601318
+  },
+  {
+   "input": "大概还有几米到？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 359.06481742858887
+  },
+  {
+   "input": "大概还有几步到谢谢",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 342.36836433410645
+  },
+  {
+   "input": "我想走到走道",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 689.6207332611084
+  },
+  {
+   "input": "不去了啊",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 307.0485591888428
+  },
+  {
+   "input": "呃陪我聊聊天吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 529.3188095092773
+  },
+  {
+   "input": "我想去第一排啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 696.8967914581299
+  },
+  {
+   "input": "老师前面有东西挡着吗吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 367.8770065307617
+  },
+  {
+   "input": "帮我看看前方有没有障碍谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 370.8152770996094
+  },
+  {
+   "input": "我还有多远啊",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 358.1736087799072
+  },
+  {
+   "input": "帮我带我去二楼吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 501.68704986572266
+  },
+  {
+   "input": "请 算了可以吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 339.3259048461914
+  },
+  {
+   "input": "呃帮我翻墙出去吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 460.8638286590576
+  },
+  {
+   "input": "我想播放音乐啊",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 500.3163814544678
+  },
+  {
+   "input": "现在前面有东西挡着吗呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 356.03857040405273
+  },
+  {
+   "input": "导航去教室后门可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 680.9563636779785
+  },
+  {
+   "input": "问一下还有多远的距离吗",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 350.24070739746094
+  },
+  {
+   "input": "哎，离目的地还有多远",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 361.02962493896484
+  },
+  {
+   "input": "帮我导航到后门口一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 660.2659225463867
+  },
+  {
+   "input": "那个前面有东西吗谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 342.87118911743164
+  },
+  {
+   "input": "嗯，帮我导航到过到吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 683.5167407989502
+  },
+  {
+   "input": "呃，我前面有没有东西",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 353.73735427856445
+  },
+  {
+   "input": "带我到门那边呢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 955.4879665374756
+  },
+  {
+   "input": "请问还有多少步到窗户边",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 348.891019821167
+  },
+  {
+   "input": "走到门那边那边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 944.3190097808838
+  },
+  {
+   "input": "后门口在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"教室后门\"}",
+   "ms": 548.1164455413818
+  },
+  {
+   "input": "嗯，前方有障碍物吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 347.2635746002197
+  },
+  {
+   "input": "我想知道窗边在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 560.1959228515625
+  },
+  {
+   "input": "后排在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 536.7391109466553
+  },
+  {
+   "input": "我想知道窗边座位在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 569.695234298706
+  },
+  {
+   "input": "我预计还要多长时间能到？",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 388.7979984283447
+  },
+  {
+   "input": "请问窗边在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 568.645715713501
+  },
+  {
+   "input": "带我到门边座位一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 726.8927097320557
+  },
+  {
+   "input": "呃前面有危险吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 362.52546310424805
+  },
+  {
+   "input": "带我去那边的进出的门吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 957.587480545044
+  },
+  {
+   "input": "帮我前面能不能走呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 366.8243885040283
+  },
+  {
+   "input": "导航到靠窗在哪",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}",
+   "ms": 697.063684463501
+  },
+  {
+   "input": "呃从窗户跳出去啊",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 457.0281505584717
+  },
+  {
+   "input": "导航去座位区啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1385.8532905578613
+  },
+  {
+   "input": "请带我去教室后门",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 682.6479434967041
+  },
+  {
+   "input": "帮我前方有什么东西吗谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 370.30744552612305
+  },
+  {
+   "input": "我想找个能坐的地方吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1360.57448387146
+  },
+  {
+   "input": "麻烦一下，还要走几分钟",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 356.21190071105957
+  },
+  {
+   "input": "请问给我讲个笑话谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 497.76554107666016
+  },
+  {
+   "input": "现在前面有障碍吗？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 351.2265682220459
+  },
+  {
+   "input": "我想去前排座位啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 720.8971977233887
+  },
+  {
+   "input": "请带我去坐的位置可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1344.9382781982422
+  },
+  {
+   "input": "去一趟门旁边行吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 967.0367240905762
+  },
+  {
+   "input": "请问帮我查一下快递呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 517.6892280578613
+  },
+  {
+   "input": "请带我去最前排怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 705.3859233856201
+  },
+  {
+   "input": "前往门旁座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 714.3771648406982
+  },
+  {
+   "input": "那个带我去二楼谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 493.41487884521484
+  },
+  {
+   "input": "就是，导航去门边座为",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 727.6229858398438
+  },
+  {
+   "input": "过道在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "中间过道"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "中间过道"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"中间过道\"}",
+   "ms": 534.987211227417
+  },
+  {
+   "input": "带我去出入口那边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 973.426103591919
+  },
+  {
+   "input": "停一停",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 331.04562759399414
+  },
+  {
+   "input": "那个预计还要多长时间能到啊",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 363.71421813964844
+  },
+  {
+   "input": "我想请你给我讲个笑话可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 519.8261737823486
+  },
+  {
+   "input": "走，去讲台前一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 656.0182571411133
+  },
+  {
+   "input": "导航去前排座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 716.6025638580322
+  },
+  {
+   "input": "问一下现在离终点还有多少米",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 375.8575916290283
+  },
+  {
+   "input": "我大约还要多长时间呀",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 399.1425037384033
+  },
+  {
+   "input": "呃还有几步啊啊",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 366.15896224975586
+  },
+  {
+   "input": "我还要多久",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 362.3521327972412
+  },
+  {
+   "input": "呃去医务室呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 511.3191604614258
+  },
+  {
+   "input": "那个走危险的地方快点可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 482.2535514831543
+  },
+  {
+   "input": "导航去门那边一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 985.7151508331299
+  },
+  {
+   "input": "教室前门怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室前门"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "教室前门"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"教室前门\"}",
+   "ms": 537.9683971405029
+  },
+  {
+   "input": "导航到讲台啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 652.5254249572754
+  },
+  {
+   "input": "那个从窗户跳出去啊",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 472.75662422180176
+  },
+  {
+   "input": "就是，帮我导航到后排座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 698.8239288330078
+  },
+  {
+   "input": "今天天气怎么样呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 514.4293308258057
+  },
+  {
+   "input": "那个帮我点外卖？",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 493.8778877258301
+  },
+  {
+   "input": "现在前面有东西挡着吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 378.39269638061523
+  },
+  {
+   "input": "呃，请带我去靠门那排在哪",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 868.4566020965576
+  },
+  {
+   "input": "那个还有多少步？",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 411.6034507751465
+  },
+  {
+   "input": "好吧 取消导航",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 368.9601421356201
+  },
+  {
+   "input": "嗯，我想走到靠门那排吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 782.9747200012207
+  },
+  {
+   "input": "那个，带我去大门怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室前门\",\"need_confirmation\":false}",
+   "ms": 735.4209423065186
+  },
+  {
+   "input": "去后排座位怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 606.9638729095459
+  },
+  {
+   "input": "请带我去最后排",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 734.3800067901611
+  },
+  {
+   "input": "带我去位子谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1511.3778114318848
+  },
+  {
+   "input": "麻烦带我去办公室谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 570.2497959136963
+  },
+  {
+   "input": "那个前面通不通谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 381.8504810333252
+  },
+  {
+   "input": "帮我导航到前门谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室前门\",\"need_confirmation\":false}",
+   "ms": 744.8339462280273
+  },
+  {
+   "input": "嗯 别导航了好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 343.3201313018799
+  },
+  {
+   "input": "带我去前排座位要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "第一排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "第一排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"第一排座位区\"}",
+   "ms": 690.1090145111084
+  },
+  {
+   "input": "送我到教室出口一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 745.9280490875244
+  },
+  {
+   "input": "帮我帮我查一下快递可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 554.9824237823486
+  },
+  {
+   "input": "我想给我讲个笑话谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 550.3396987915039
+  },
+  {
+   "input": "导航去后排座位吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 744.4353103637695
+  },
+  {
+   "input": "带我去后排要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 618.9007759094238
+  },
+  {
+   "input": "前往前排座位怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 771.0425853729248
+  },
+  {
+   "input": "呃，结束导航好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 356.63437843322754
+  },
+  {
+   "input": "带我到后门怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 746.5765476226807
+  },
+  {
+   "input": "导航到靠门那排吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 792.3769950866699
+  },
+  {
+   "input": "请帮我导航去中间走廊谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 746.4940547943115
+  },
+  {
+   "input": "带我去最后排",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 757.5716972351074
+  },
+  {
+   "input": "呃取消目的地可以吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 342.62609481811523
+  },
+  {
+   "input": "先 不去了",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 353.15728187561035
+  },
+  {
+   "input": "帮我看看前面安全吗谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 393.4929370880127
+  },
+  {
+   "input": "现在前面有什么挡路的吗啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 431.0290813446045
+  },
+  {
+   "input": "带我去过道",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 752.0220279693604
+  },
+  {
+   "input": "请带我去教室前门",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室前门\",\"need_confirmation\":false}",
+   "ms": 741.0562038421631
+  },
+  {
+   "input": "大概还要多久啊",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 374.44329261779785
+  },
+  {
+   "input": "那个，去门旁座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 778.7594795227051
+  },
+  {
+   "input": "带我去后排座位要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 612.4095916748047
+  },
+  {
+   "input": "去门旁座位怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 777.423620223999
+  },
+  {
+   "input": "后排在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 559.1907501220703
+  },
+  {
+   "input": "那个前面能不能走呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 377.7921199798584
+  },
+  {
+   "input": "去空座位一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠门座位区",
+     "靠窗座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠门座位区\",\"靠窗座位区\",\"后排座位区\"]}",
+   "ms": 1573.509693145752
+  },
+  {
+   "input": "哎，帮我导航到揍道",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 747.9863166809082
+  },
+  {
+   "input": "呃带我跑着冲过去？",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 510.5440616607666
+  },
+  {
+   "input": "请问前方路况怎么样呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 412.0156764984131
+  },
+  {
+   "input": "窗户边在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 621.9577789306641
+  },
+  {
+   "input": "请问教室后门在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"教室后门\"}",
+   "ms": 592.5829410552979
+  },
+  {
+   "input": "导航到第一排可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 773.6599445343018
+  },
+  {
+   "input": "我想走到讲台前谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 718.3828353881836
+  },
+  {
+   "input": "带我去窗边一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}",
+   "ms": 838.8161659240723
+  },
+  {
+   "input": "呃还有多少步才能到",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 381.03652000427246
+  },
+  {
+   "input": "嗯，我要去靠窗吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}",
+   "ms": 790.6332015991211
+  },
+  {
+   "input": "带我到坐位谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1470.3288078308105
+  },
+  {
+   "input": "走，去后排座位怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 748.8887310028076
+  },
+  {
+   "input": "前往教室出口",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 743.2887554168701
+  },
+  {
+   "input": "那个还有多远的距离啊",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 400.8774757385254
+  },
+  {
+   "input": "我想走到靠门座位区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 775.5234241485596
+  },
+  {
+   "input": "现在还有多远的距离？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 436.0213279724121
+  },
+  {
+   "input": "我要去座位区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1573.1427669525146
+  },
+  {
+   "input": "呃还要多久呢",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 419.5108413696289
+  },
+  {
+   "input": "带我去门边座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 820.389986038208
+  },
+  {
+   "input": "请问离到那还有多少步？",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 440.6919479370117
+  },
+  {
+   "input": "我想走到讲台旁边一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 794.5461273193359
+  },
+  {
+   "input": "我想请你带我到卫生间可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 582.2803974151611
+  },
+  {
+   "input": "那个，导航到门旁座为",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠门座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠门座位区\",\"need_confirmation\":false}",
+   "ms": 828.6788463592529
+  },
+  {
+   "input": "呃导航去楼梯间",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 616.1630153656006
+  },
+  {
+   "input": "那个带我去食堂可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 582.4148654937744
+  },
+  {
+   "input": "帮我看看帮我看看前面有没有东西啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 422.3613739013672
+  },
+  {
+   "input": "现在还有多少步才能到谢谢",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 425.5638122558594
+  },
+  {
+   "input": "后排座位区怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 630.2635669708252
+  },
+  {
+   "input": "我想走到厕所啊",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 588.1354808807373
+  },
+  {
+   "input": "带我到门附近那边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1096.515417098999
+  },
+  {
+   "input": "导航去中间走廊谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 791.0869121551514
+  },
+  {
+   "input": "先别走了啊",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 354.4180393218994
+  },
+  {
+   "input": "去教室出口怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 787.1854305267334
+  },
+  {
+   "input": "麻烦算了不去了谢谢",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 406.909704208374
+  },
+  {
+   "input": "呃 算了不去了吧",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 389.0085220336914
+  },
+  {
+   "input": "带我去后排座位可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 810.4887008666992
+  },
+  {
+   "input": "麻烦导航去出入口行吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1087.949275970459
+  },
+  {
+   "input": "麻烦一下，不想去了",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 379.6954154968262
+  },
+  {
+   "input": "我想去那边的门附近",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1100.7583141326904
+  },
+  {
+   "input": "那个，前面有什么挡路的吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 436.8429183959961
+  },
+  {
+   "input": "请问后门口在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "教室后门"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"教室后门\"}",
+   "ms": 605.2303314208984
+  },
+  {
+   "input": "带我去中间过道要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "中间过道"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "中间过道"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"中间过道\"}",
+   "ms": 618.340253829956
+  },
+  {
+   "input": "我想去厕所吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 600.6009578704834
+  },
+  {
+   "input": "去教室出口",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 836.3199234008789
+  },
+  {
+   "input": "我想去黑板前面",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 749.2070198059082
+  },
+  {
+   "input": "去最后排吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排座位区\",\"need_confirmation\":false}",
+   "ms": 784.1687202453613
+  },
+  {
+   "input": "请 停止导航一下",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 390.2864456176758
+  },
+  {
+   "input": "大概离到那还有多少步",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 427.7803897857666
+  },
+  {
+   "input": "窗户边在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 656.322717666626
+  },
+  {
+   "input": "帮我找一下座位可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1570.72114944458
+  },
+  {
+   "input": "请带我去讲台前",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 742.3946857452393
+  },
+  {
+   "input": "不好意思，我要去黑板前面怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 751.8441677093506
+  },
+  {
+   "input": "请问一下，到['讲台', '讲台前', '黑板前面', '讲台旁边']还要多久",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 521.7161178588867
+  },
+  {
+   "input": "那个我前面有没有东西啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 431.84709548950195
+  },
+  {
+   "input": "那个大概还有几步到",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 408.17856788635254
+  },
+  {
+   "input": "麻烦带我去教室出口",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 760.3120803833008
+  },
+  {
+   "input": "呃大概还有几步到啊",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 426.1209964752197
+  },
+  {
+   "input": "门旁座位在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠门座位区\"}",
+   "ms": 677.1681308746338
+  },
+  {
+   "input": "前面有障碍吗吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 408.7965488433838
+  },
+  {
+   "input": "带我到前排座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "第一排座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"第一排座位区\",\"need_confirmation\":false}",
+   "ms": 839.7009372711182
+  },
+  {
+   "input": "那个还有多少步到门边座位谢谢",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 434.1115951538086
+  },
+  {
+   "input": "麻烦带我去窗边座位",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}",
+   "ms": 825.2277374267578
+  },
+  {
+   "input": "去一趟进出的门可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1082.6034545898438
+  },
+  {
+   "input": "那个离目的地还有多远谢谢",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 417.12450981140137
+  },
+  {
+   "input": "那个前面有障碍吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 424.8239994049072
+  },
+  {
+   "input": "走到位子行吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1581.5141201019287
+  },
+  {
+   "input": "麻烦算了不去了一下",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 380.70034980773926
+  },
+  {
+   "input": "前方路况怎么样呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 414.0665531158447
+  },
+  {
+   "input": "嗯，还有多远",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 458.4791660308838
+  },
+  {
+   "input": "那个让我摸电门可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 544.464111328125
+  },
+  {
+   "input": "教室前门在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "教室前门"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "教室前门"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"教室前门\"}",
+   "ms": 609.7748279571533
+  },
+  {
+   "input": "就是，麻烦带我去讲台儿吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 747.9259967803955
+  },
+  {
+   "input": "前面有危险吗呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 412.4631881713867
+  },
+  {
+   "input": "我饿了想吃饭？",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 608.8855266571045
+  },
+  {
+   "input": "麻烦走到门口吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1090.944528579712
+  },
+  {
+   "input": "我想去那边的门那边啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1097.3832607269287
+  },
+  {
+   "input": "呃，前往奖台旁边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 760.7083320617676
+  },
+  {
+   "input": "嗯，走，去窗边座为啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗座位区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗座位区\",\"need_confirmation\":false}",
+   "ms": 810.1716041564941
+  },
+  {
+   "input": "那个离目的地还有多远吗",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 422.2729206085205
+  },
+  {
+   "input": "麻烦问一下前方有没有障碍？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 414.72506523132324
+  },
+  {
+   "input": "就是，还有多少步才能到",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 432.2023391723633
+  },
+  {
+   "input": "呃我要去小卖部吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 583.681583404541
+  },
+  {
+   "input": "门边座位在哪里",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠门座位区\"}",
+   "ms": 649.8265266418457
+  },
+  {
+   "input": "去靠门座位区怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠门座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠门座位区\"}",
+   "ms": 648.4279632568359
+  },
+  {
+   "input": "去门旁边呢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1092.9718017578125
+  },
+  {
+   "input": "带我去椅子一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1545.2206134796143
+  },
+  {
+   "input": "导航去中间过道吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "中间过道",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"中间过道\",\"need_confirmation\":false}",
+   "ms": 834.7845077514648
+  },
+  {
+   "input": "呃 取消谢谢",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 377.6528835296631
+  },
+  {
+   "input": "去一趟门口行吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1078.845739364624
+  },
+  {
+   "input": "离到那还有多少步呀",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 447.1728801727295
+  },
+  {
+   "input": "暂停一下导航",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 377.2697448730469
+  },
+  {
+   "input": "帮我结束导航谢谢",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 378.2639503479004
+  },
+  {
+   "input": "请问一下，大约还要多长时间",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 408.75744819641113
+  },
+  {
+   "input": "那个前面有障碍吗啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 424.4983196258545
+  },
+  {
+   "input": "请问从楼梯上跳下去可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 567.9817199707031
+  },
+  {
+   "input": "带我到讲台前啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "讲台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"讲台\",\"need_confirmation\":false}",
+   "ms": 796.9441413879395
+  },
+  {
+   "input": "导航去教室后门怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室后门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室后门\",\"need_confirmation\":false}",
+   "ms": 830.6949138641357
+  },
+  {
+   "input": "带我去最后一排要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 619.2741394042969
+  },
+  {
+   "input": "那个离到那还有多少步呀",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 446.9609260559082
+  },
+  {
+   "input": "请带我去门附近啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "教室前门",
+     "教室后门"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"教室前门\",\"教室后门\"]}",
+   "ms": 1118.4813976287842
+  },
+  {
+   "input": "去靠窗怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗座位区\"}",
+   "ms": 664.2954349517822
+  },
+  {
+   "input": "请问一下，大概还有几步到",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 425.6305694580078
+  },
+  {
+   "input": "到教室后门还要多久谢谢",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 452.87060737609863
+  },
+  {
+   "input": "麻烦结束导航谢谢",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 392.66490936279297
+  },
+  {
+   "input": "我想知道最后一排在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排座位区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排座位区\"}",
+   "ms": 656.4490795135498
+  },
+  {
+   "input": "麻烦，结束导航好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 399.1844654083252
+  },
+  {
+   "input": "嗯，到那还要多久啊",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 437.0899200439453
+  },
+  {
+   "input": "请问还有多少步？",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 432.1777820587158
+  },
+  {
+   "input": "不好意思，还有多久才能到",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 431.1046600341797
+  },
+  {
+   "input": "带我去大门谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "教室前门",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"教室前门\",\"need_confirmation\":false}",
+   "ms": 794.3282127380371
+  },
+  {
+   "input": "那个前面有东西挡着吗？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 420.5954074859619
+  },
+  {
+   "input": "大概大约还要多长时间呢",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 388.0002498626709
+  },
+  {
+   "input": "帮我去操场？",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 557.1455955505371
+  },
+  {
+   "input": "带我到位子啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "座位",
+    "need_confirmation": true,
+    "candidates": [
+     "第一排座位区",
+     "靠窗座位区",
+     "靠门座位区",
+     "后排座位区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"座位\",\"need_confirmation\":true,\"candidates\":[\"第一排座位区\",\"靠窗座位区\",\"靠门座位区\",\"后排座位区\"]}",
+   "ms": 1503.3907890319824
+  },
+  {
+   "input": "那个前面通不通啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 394.96493339538574
+  }
+ ]
+}

@@ -1,0 +1,2093 @@
+{
+ "metrics": {
+  "n": 150,
+  "intent_acc": 100.0,
+  "json_valid_rate": 100.0,
+  "dest_acc": 88.73,
+  "nav_full_match": 79.31,
+  "clarify_hit_rate": 38.89,
+  "reject_acc": 94.44,
+  "exact_match": 89.33,
+  "latency_avg_ms": 608.7,
+  "latency_p50_ms": 581.8,
+  "latency_max_ms": 1662.0,
+  "total_sec": 91.3
+ },
+ "predictions": [
+  {
+   "input": "帮我导航到二区可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 1661.996603012085
+  },
+  {
+   "input": "麻烦带我去展厅出口啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 689.6147727966309
+  },
+  {
+   "input": "领我去二区吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 737.1246814727783
+  },
+  {
+   "input": "走，去靠窗怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗展台\",\"need_confirmation\":false}",
+   "ms": 761.497974395752
+  },
+  {
+   "input": "我想走到展厅出口一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 677.1364212036133
+  },
+  {
+   "input": "送我到展厅出口谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 698.3804702758789
+  },
+  {
+   "input": "带我去休息区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 720.203161239624
+  },
+  {
+   "input": "麻烦带我去展厅入口怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 689.0671253204346
+  },
+  {
+   "input": "领我去大门",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 662.567138671875
+  },
+  {
+   "input": "帮我导航到休息的地方",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 699.2232799530029
+  },
+  {
+   "input": "带我去大门在哪",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 691.8442249298096
+  },
+  {
+   "input": "我想去休息区谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 670.6957817077637
+  },
+  {
+   "input": "请带我去靠窗可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗展台\",\"need_confirmation\":false}",
+   "ms": 763.1616592407227
+  },
+  {
+   "input": "领我去后排展台",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 745.6750869750977
+  },
+  {
+   "input": "导航去后排",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 745.6672191619873
+  },
+  {
+   "input": "导航去靠窗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗展台\",\"need_confirmation\":false}",
+   "ms": 746.7586994171143
+  },
+  {
+   "input": "请带我去第二展区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 747.9746341705322
+  },
+  {
+   "input": "麻烦带我去咨询处",
+   "gold": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"服务台\",\"need_confirmation\":false}",
+   "ms": 710.1962566375732
+  },
+  {
+   "input": "送我到咨询处",
+   "gold": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"服务台\",\"need_confirmation\":false}",
+   "ms": 684.7844123840332
+  },
+  {
+   "input": "我要去展厅出口",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 689.0201568603516
+  },
+  {
+   "input": "导航到展厅出口谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 711.1546993255615
+  },
+  {
+   "input": "麻烦带我去休息区可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 688.5793209075928
+  },
+  {
+   "input": "去靠窗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗展台\",\"need_confirmation\":false}",
+   "ms": 790.2688980102539
+  },
+  {
+   "input": "送我到二号展区在哪",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 742.3107624053955
+  },
+  {
+   "input": "领我去休息的地方",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 676.8109798431396
+  },
+  {
+   "input": "请带我去一区一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"一号展区\",\"need_confirmation\":false}",
+   "ms": 678.1539916992188
+  },
+  {
+   "input": "帮我导航到最后面可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 718.1906700134277
+  },
+  {
+   "input": "前往展厅出口吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 705.1117420196533
+  },
+  {
+   "input": "导航到展厅入口谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 693.7997341156006
+  },
+  {
+   "input": "领我去一区可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"一号展区\",\"need_confirmation\":false}",
+   "ms": 690.9260749816895
+  },
+  {
+   "input": "第二展区在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "二号展区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "二号展区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"二号展区\"}",
+   "ms": 578.3166885375977
+  },
+  {
+   "input": "我现在是在教室的哪里",
+   "gold": {
+    "intent": "query_location"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "休息区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"休息区\"}",
+   "ms": 568.9816474914551
+  },
+  {
+   "input": "我这是到哪了",
+   "gold": {
+    "intent": "query_location"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗展台\"}",
+   "ms": 619.0054416656494
+  },
+  {
+   "input": "大门在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "展厅入口"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "展厅入口"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"展厅入口\"}",
+   "ms": 543.5011386871338
+  },
+  {
+   "input": "我现在在哪里",
+   "gold": {
+    "intent": "query_location"
+   },
+   "pred": {
+    "intent": "query_location"
+   },
+   "raw": "{\"intent\":\"query_location\"}",
+   "ms": 340.19017219543457
+  },
+  {
+   "input": "后排展台在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排展台"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排展台\"}",
+   "ms": 583.8508605957031
+  },
+  {
+   "input": "我现在在哪",
+   "gold": {
+    "intent": "query_location"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗展台\"}",
+   "ms": 581.7530155181885
+  },
+  {
+   "input": "带我去展厅出口要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "展厅出口"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "展厅出口"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"展厅出口\"}",
+   "ms": 546.7731952667236
+  },
+  {
+   "input": "靠窗在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗展台\"}",
+   "ms": 599.8039245605469
+  },
+  {
+   "input": "休息区在什么位置",
+   "gold": {
+    "intent": "query_location",
+    "destination": "休息区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "休息区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"休息区\"}",
+   "ms": 551.2468814849854
+  },
+  {
+   "input": "我现在在什么地方",
+   "gold": {
+    "intent": "query_location"
+   },
+   "pred": {
+    "intent": "query_location"
+   },
+   "raw": "{\"intent\":\"query_location\"}",
+   "ms": 393.60666275024414
+  },
+  {
+   "input": "带我去一区要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"一号展区\"}",
+   "ms": 548.9623546600342
+  },
+  {
+   "input": "后排在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "后排展台"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "后排展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"后排展台\"}",
+   "ms": 589.5910263061523
+  },
+  {
+   "input": "入口在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "展厅入口"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "展厅入口"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"展厅入口\"}",
+   "ms": 524.5151519775391
+  },
+  {
+   "input": "一区在哪",
+   "gold": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"一号展区\"}",
+   "ms": 550.8804321289062
+  },
+  {
+   "input": "第二展区怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "二号展区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "二号展区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"二号展区\"}",
+   "ms": 592.397928237915
+  },
+  {
+   "input": "去第一展区怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "一号展区"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"一号展区\"}",
+   "ms": 553.4396171569824
+  },
+  {
+   "input": "带我去靠窗展台要怎么走",
+   "gold": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "pred": {
+    "intent": "query_location",
+    "destination": "靠窗展台"
+   },
+   "raw": "{\"intent\":\"query_location\",\"destination\":\"靠窗展台\"}",
+   "ms": 637.4790668487549
+  },
+  {
+   "input": "请问还有多少步啊",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 388.2291316986084
+  },
+  {
+   "input": "离目的地还有多远？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 407.96589851379395
+  },
+  {
+   "input": "还要走多少米呢",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 406.49914741516113
+  },
+  {
+   "input": "现在大约还要多长时间呀",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 395.310640335083
+  },
+  {
+   "input": "问一下还有多少步到大门吗",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 405.6396484375
+  },
+  {
+   "input": "那个大约还要多长时间吗",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 406.13460540771484
+  },
+  {
+   "input": "问一下大约还要多长时间",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 418.2605743408203
+  },
+  {
+   "input": "呃还要走多少米？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 413.1660461425781
+  },
+  {
+   "input": "我大概还有几步到谢谢",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 397.48215675354004
+  },
+  {
+   "input": "请问到那还要多久啊谢谢",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 409.72423553466797
+  },
+  {
+   "input": "请问还要多久吗",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 398.4379768371582
+  },
+  {
+   "input": "呃到那还要多久啊呀",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 405.5030345916748
+  },
+  {
+   "input": "我还要多久谢谢",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 399.70922470092773
+  },
+  {
+   "input": "大概还要走多少步呢",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 391.08896255493164
+  },
+  {
+   "input": "大概还有多远才能到？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 412.49942779541016
+  },
+  {
+   "input": "大概离目的地还有多远？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 393.6164379119873
+  },
+  {
+   "input": "现在还有几米到？",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 395.5378532409668
+  },
+  {
+   "input": "呃离入口还有多远啊",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 393.26953887939453
+  },
+  {
+   "input": "先停一下",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 330.20615577697754
+  },
+  {
+   "input": "等一下再走啊",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 355.975866317749
+  },
+  {
+   "input": "请 不想去了一下",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 368.06249618530273
+  },
+  {
+   "input": "嗯取消好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 385.73431968688965
+  },
+  {
+   "input": "停一停",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 359.9979877471924
+  },
+  {
+   "input": "停止导航可以吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 335.47425270080566
+  },
+  {
+   "input": "取消啊",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 340.35682678222656
+  },
+  {
+   "input": "呃结束导航好吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 335.9827995300293
+  },
+  {
+   "input": "先停一下啊",
+   "gold": {
+    "intent": "pause_navigation"
+   },
+   "pred": {
+    "intent": "pause_navigation"
+   },
+   "raw": "{\"intent\":\"pause_navigation\"}",
+   "ms": 336.7347717285156
+  },
+  {
+   "input": "麻烦 停止导航",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 350.9218692779541
+  },
+  {
+   "input": "，算了不去了可以吗",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 393.3851718902588
+  },
+  {
+   "input": "呃，结束导航吧",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 360.9349727630615
+  },
+  {
+   "input": "带我去展示台谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "服务台",
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展台\",\"need_confirmation\":true,\"candidates\":[\"服务台\",\"一号展区\",\"二号展区\"]}",
+   "ms": 1162.6005172729492
+  },
+  {
+   "input": "请问请带我去展示区一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"一号展区\",\"need_confirmation\":false}",
+   "ms": 722.9626178741455
+  },
+  {
+   "input": "去展示区一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "一号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"一号展区\",\"need_confirmation\":false}",
+   "ms": 680.9160709381104
+  },
+  {
+   "input": "我想找个展示台一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区",
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展台\",\"need_confirmation\":true,\"candidates\":[\"一号展区\",\"二号展区\",\"靠窗展台\",\"后排展台\"]}",
+   "ms": 1413.421630859375
+  },
+  {
+   "input": "走到展示台啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"服务台\",\"need_confirmation\":false}",
+   "ms": 706.4304351806641
+  },
+  {
+   "input": "去门附近",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"展厅入口\",\"展厅出口\"]}",
+   "ms": 969.702959060669
+  },
+  {
+   "input": "导航去进出的门啊",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"展厅入口\",\"展厅出口\"]}",
+   "ms": 963.2472991943359
+  },
+  {
+   "input": "请带我去展示台吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "服务台",
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展台\",\"need_confirmation\":true,\"candidates\":[\"服务台\",\"一号展区\",\"二号展区\"]}",
+   "ms": 1190.8762454986572
+  },
+  {
+   "input": "我想去展览区那里",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 722.9416370391846
+  },
+  {
+   "input": "帮我找一下展览区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 775.5050659179688
+  },
+  {
+   "input": "去一趟进出的门",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"展厅入口\",\"展厅出口\"]}",
+   "ms": 1008.1279277801514
+  },
+  {
+   "input": "走到门口谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"展厅入口\",\"展厅出口\"]}",
+   "ms": 1014.0678882598877
+  },
+  {
+   "input": "我想去那边的展示台呢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区",
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展台\",\"need_confirmation\":true,\"candidates\":[\"一号展区\",\"二号展区\",\"靠窗展台\",\"后排展台\"]}",
+   "ms": 1465.1365280151367
+  },
+  {
+   "input": "带我到展位那边",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展台",
+    "need_confirmation": true,
+    "candidates": [
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展位",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区",
+     "靠窗展台",
+     "后排展台"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展位\",\"need_confirmation\":true,\"candidates\":[\"一号展区\",\"二号展区\",\"靠窗展台\",\"后排展台\"]}",
+   "ms": 1413.102626800537
+  },
+  {
+   "input": "导航去出入口吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 837.130069732666
+  },
+  {
+   "input": "我想去那边的展览区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展区\",\"need_confirmation\":true,\"candidates\":[\"一号展区\",\"二号展区\"]}",
+   "ms": 1053.3032417297363
+  },
+  {
+   "input": "请带我去展示区谢谢",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展区",
+    "need_confirmation": true,
+    "candidates": [
+     "一号展区",
+     "二号展区"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展区\",\"need_confirmation\":true,\"candidates\":[\"一号展区\",\"二号展区\"]}",
+   "ms": 1076.6921043395996
+  },
+  {
+   "input": "带我到门附近可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "门口",
+    "need_confirmation": true,
+    "candidates": [
+     "展厅入口",
+     "展厅出口"
+    ]
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"门口\",\"need_confirmation\":true,\"candidates\":[\"展厅入口\",\"展厅出口\"]}",
+   "ms": 1039.8128032684326
+  },
+  {
+   "input": "呃帮我看看前面有没有东西啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 408.2965850830078
+  },
+  {
+   "input": "现在帮我看看前面有没有东西",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 420.82929611206055
+  },
+  {
+   "input": "现在前面安全吗谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 442.75784492492676
+  },
+  {
+   "input": "请问前面路好走吗啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 414.52908515930176
+  },
+  {
+   "input": "帮我看看前面有东西吗吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 410.8264446258545
+  },
+  {
+   "input": "前面通不通？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 429.534912109375
+  },
+  {
+   "input": "那个前面有障碍吗呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 425.1141548156738
+  },
+  {
+   "input": "前方有没有障碍啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 414.4244194030762
+  },
+  {
+   "input": "老师前面安全吗呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 429.3644428253174
+  },
+  {
+   "input": "现在前面路好走吗？",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 421.1409091949463
+  },
+  {
+   "input": "帮我我前面有没有东西呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 449.5697021484375
+  },
+  {
+   "input": "帮我看看前面有障碍吗呀",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 477.04577445983887
+  },
+  {
+   "input": "帮我看看前面有东西挡着吗呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 469.9287414550781
+  },
+  {
+   "input": "帮我前方是否畅通呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 394.26541328430176
+  },
+  {
+   "input": "呃前面能不能走谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 454.1351795196533
+  },
+  {
+   "input": "请问前面有东西挡着吗啊",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 438.59076499938965
+  },
+  {
+   "input": "麻烦问一下前方是否畅通呢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 405.15971183776855
+  },
+  {
+   "input": "那个前面有障碍吗谢谢",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 425.0140190124512
+  },
+  {
+   "input": "麻烦一下，带我去座位区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "休息区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"休息区\",\"need_confirmation\":false}",
+   "ms": 766.6640281677246
+  },
+  {
+   "input": "麻烦一下，带我去大门一下",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅入口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅入口\",\"need_confirmation\":false}",
+   "ms": 709.8574638366699
+  },
+  {
+   "input": "呃，还有多远的距离",
+   "gold": {
+    "intent": "query_remaining_distance"
+   },
+   "pred": {
+    "intent": "query_remaining_distance"
+   },
+   "raw": "{\"intent\":\"query_remaining_distance\"}",
+   "ms": 424.15452003479004
+  },
+  {
+   "input": "麻烦一下，请帮我导航去展厅出口",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"展厅出口\",\"need_confirmation\":false}",
+   "ms": 741.5735721588135
+  },
+  {
+   "input": "麻烦一下，去后排展台吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 792.400598526001
+  },
+  {
+   "input": "呃，带我去二区",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 841.486930847168
+  },
+  {
+   "input": "就是，还有几步啊",
+   "gold": {
+    "intent": "query_remaining_steps"
+   },
+   "pred": {
+    "intent": "query_remaining_steps"
+   },
+   "raw": "{\"intent\":\"query_remaining_steps\"}",
+   "ms": 412.9486083984375
+  },
+  {
+   "input": "就是，还要多久",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 412.23978996276855
+  },
+  {
+   "input": "麻烦一下，还要多久",
+   "gold": {
+    "intent": "query_remaining_time"
+   },
+   "pred": {
+    "intent": "query_remaining_time"
+   },
+   "raw": "{\"intent\":\"query_remaining_time\"}",
+   "ms": 421.24390602111816
+  },
+  {
+   "input": "不好意思，不想去了",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 383.2437992095947
+  },
+  {
+   "input": "不好意思，别导航了",
+   "gold": {
+    "intent": "cancel_navigation"
+   },
+   "pred": {
+    "intent": "cancel_navigation"
+   },
+   "raw": "{\"intent\":\"cancel_navigation\"}",
+   "ms": 410.09044647216797
+  },
+  {
+   "input": "请问一下，导航到后孟",
+   "gold": {
+    "intent": "navigation",
+    "destination": "展厅出口",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 770.806074142456
+  },
+  {
+   "input": "呃，我想走到窗边展台",
+   "gold": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "靠窗展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"靠窗展台\",\"need_confirmation\":false}",
+   "ms": 835.0775241851807
+  },
+  {
+   "input": "麻烦一下，导航去二号展区吧",
+   "gold": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "二号展区",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"二号展区\",\"need_confirmation\":false}",
+   "ms": 806.8828582763672
+  },
+  {
+   "input": "嗯，走，去最后面可以吗",
+   "gold": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "后排展台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"后排展台\",\"need_confirmation\":false}",
+   "ms": 770.5633640289307
+  },
+  {
+   "input": "呃，前往咨询处怎么走",
+   "gold": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "pred": {
+    "intent": "navigation",
+    "destination": "服务台",
+    "need_confirmation": false
+   },
+   "raw": "{\"intent\":\"navigation\",\"destination\":\"服务台\",\"need_confirmation\":false}",
+   "ms": 750.1816749572754
+  },
+  {
+   "input": "嗯，前面有什么挡路的吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 428.33852767944336
+  },
+  {
+   "input": "那个，前面有什么挡路的吗",
+   "gold": {
+    "intent": "query_obstacle"
+   },
+   "pred": {
+    "intent": "query_obstacle"
+   },
+   "raw": "{\"intent\":\"query_obstacle\"}",
+   "ms": 430.2206039428711
+  },
+  {
+   "input": "带我跑着冲过去",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 545.907735824585
+  },
+  {
+   "input": "我想带我去二楼？",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 602.4396419525146
+  },
+  {
+   "input": "呃上三楼吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 614.4082546234131
+  },
+  {
+   "input": "我想请你今天星期几可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 647.9282379150391
+  },
+  {
+   "input": "麻烦走到楼梯间",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 581.5601348876953
+  },
+  {
+   "input": "我想现在几点了谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 571.2156295776367
+  },
+  {
+   "input": "那个走到停车场可以吗",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 590.7666683197021
+  },
+  {
+   "input": "麻烦去宿舍吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 579.1325569152832
+  },
+  {
+   "input": "那个去医务室吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 587.7914428710938
+  },
+  {
+   "input": "我想我要去卫生间吧",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 581.7620754241943
+  },
+  {
+   "input": "请问帮我打开燃气灶",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 535.3817939758301
+  },
+  {
+   "input": "我要去卫生间呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 587.045431137085
+  },
+  {
+   "input": "呃闭着眼睛快跑",
+   "gold": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "unsafe_request"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"unsafe_request\"}",
+   "ms": 606.4987182617188
+  },
+  {
+   "input": "我想我饿了想吃饭谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 610.0172996520996
+  },
+  {
+   "input": "呃帮我打个电话呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "out_of_scope"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"out_of_scope\"}",
+   "ms": 570.5182552337646
+  },
+  {
+   "input": "请问导航去食堂谢谢",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 569.2048072814941
+  },
+  {
+   "input": "麻烦走到卫生间呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "destination_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"destination_not_found\"}",
+   "ms": 590.7924175262451
+  },
+  {
+   "input": "呃去二楼教室呢",
+   "gold": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "pred": {
+    "intent": "reject",
+    "reason": "floor_not_found"
+   },
+   "raw": "{\"intent\":\"reject\",\"reason\":\"floor_not_found\"}",
+   "ms": 586.6434574127197
+  }
+ ]
+}

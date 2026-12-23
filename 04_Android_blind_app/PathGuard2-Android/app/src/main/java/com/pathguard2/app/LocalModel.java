@@ -87,8 +87,24 @@ public final class LocalModel {
             long assetLen = getAssetLength(MODEL_ASSET);
             if (assetLen <= 0) throw new RuntimeException("安装包内缺少本地模型文件");
             long tCopy = System.currentTimeMillis();
-            if (!modelFile.isFile() || modelFile.length() != assetLen) {
+            // 模型是否要重新从 APK 复制：文件缺失 / 大小变化 / APK 被更新（同一文件名同一大小但内容变了，如换重训模型）
+            File verFile = new File(appContext.getFilesDir(), MODEL_FILE + ".ver");
+            String stamp = String.valueOf(getUpdateStamp());
+            String oldStamp = "";
+            if (verFile.isFile()) {
+                try (InputStream vi = new java.io.FileInputStream(verFile)) {
+                    byte[] vb = new byte[64];
+                    int vn = vi.read(vb);
+                    if (vn > 0) oldStamp = new String(vb, 0, vn, "UTF-8").trim();
+                } catch (Throwable ignored) { }
+            }
+            boolean needCopy = !modelFile.isFile() || modelFile.length() != assetLen || !stamp.equals(oldStamp);
+            if (needCopy) {
                 copyAssetWithProgress(MODEL_ASSET, modelFile, assetLen);
+                try (FileOutputStream vo = new FileOutputStream(verFile)) {
+                    vo.write(stamp.getBytes("UTF-8"));
+                } catch (Throwable ignored) { }
+                Log.i(TAG, "模型文件已按新安装包重新准备：stamp=" + stamp + " old=" + oldStamp);
             }
             copyMs = System.currentTimeMillis() - tCopy;
             postProgress("本地模型文件就绪，正在加载到内存…");
@@ -113,6 +129,16 @@ public final class LocalModel {
 
     private void postProgress(String text) {
         mainHandler.post(() -> callback.onProgress(text));
+    }
+
+    private long getUpdateStamp() {
+        try {
+            android.content.pm.PackageInfo pi = appContext.getPackageManager()
+                    .getPackageInfo(appContext.getPackageName(), 0);
+            return pi.lastUpdateTime;
+        } catch (Throwable e) {
+            return 0L;
+        }
     }
 
     private long getAssetLength(String assetPath) {
