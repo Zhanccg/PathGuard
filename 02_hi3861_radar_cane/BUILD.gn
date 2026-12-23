@@ -4,6 +4,7 @@ static_library("pathguard_cane_app") {
         "src/ms60_radar_driver.c",
         "src/jy61p_driver.c",
         "src/wifi_udp_client.c",
+        "src/cane_alert_driver.c",
     ]
     include_dirs = [
         "include",
