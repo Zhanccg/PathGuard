@@ -19,6 +19,9 @@ Item {
     property real lastFollowYaw: 0
     property var heldKeys: ({})
     property real lastMoveTime: 0
+    property real ceilingRevealPercent: 0
+    readonly property bool markersVisible: cloudGeometry.fullPointCount <= 0 ||
+                                            ceilingRevealPercent >= 100
 
     // 俯仰约 -5.7°，对应观察目标比眼睛低 10cm
     readonly property real defaultFpPitch: -Math.atan2(10, 100) * 180 / Math.PI
@@ -128,10 +131,38 @@ Item {
 
     property var pathSegments: buildPathSegments(hub.plannedPath)
 
+    function startCeilingReveal() {
+        if (cloudGeometry.fullPointCount <= 0) return
+        ceilingReveal.stop()
+        ceilingRevealPercent = 0
+        cloudGeometry.cutoffZ = -1
+        ceilingReveal.start()
+    }
+
+    onCeilingRevealPercentChanged: {
+        if (ceilingReveal.running && cloudGeometry.fullPointCount > 0) {
+            var startZ = -1.0
+            var endZ = cloudGeometry.zMax
+            cloudGeometry.cutoffZ =
+                startZ + (endZ - startZ) * ceilingRevealPercent / 100.0
+        }
+    }
+
+    NumberAnimation {
+        id: ceilingReveal
+        target: mapCanvasView
+        property: "ceilingRevealPercent"
+        from: 0
+        to: 100
+        duration: 3000
+        easing.type: Easing.Linear
+    }
+
     Component.onCompleted: {
         var s = cloudGeometry.pointCount > 0
             ? Math.max(cloudGeometry.span.x, cloudGeometry.span.z) : 1000
         cameraDistance = Math.max(700, s * 1.25)
+        startCeilingReveal()
     }
 
     Connections {
@@ -248,6 +279,7 @@ Item {
 
         // 规划路径线段
         Repeater3D {
+            visible: mapCanvasView.markersVisible
             model: mapCanvasView.pathSegments
             Model {
                 source: "#Cube"
@@ -263,6 +295,7 @@ Item {
 
         // 临时障碍物
         Repeater3D {
+            visible: mapCanvasView.markersVisible
             model: hub.tempObstacles
             Model {
                 source: "#Sphere"
@@ -277,6 +310,7 @@ Item {
 
         // POI 目的地标记
         Repeater3D {
+            visible: mapCanvasView.markersVisible
             model: hub.pois
             Model {
                 source: "#Sphere"
@@ -291,6 +325,7 @@ Item {
 
         // 当前定位点与朝向
         Model {
+            visible: mapCanvasView.markersVisible
             source: "#Sphere"
             position: Qt.vector3d(hub.poseX * 100, 30, -hub.poseY * 100)
             scale: Qt.vector3d(0.24, 0.24, 0.24)
@@ -300,6 +335,7 @@ Item {
             }
         }
         Model {
+            visible: mapCanvasView.markersVisible
             source: "#Cube"
             position: Qt.vector3d(
                 (hub.poseX + 0.25 * Math.cos(mapCanvasView.yawRad)) * 100,
@@ -461,7 +497,13 @@ Item {
                 value: cloudGeometry.cutoffZ
                 enabled: cloudGeometry.fullPointCount > 0 &&
                          cloudGeometry.zMax > cloudGeometry.zMin
-                onMoved: cloudGeometry.cutoffZ = value
+                onPressedChanged: {
+                    if (pressed) ceilingReveal.stop()
+                }
+                onMoved: {
+                    ceilingReveal.stop()
+                    cloudGeometry.cutoffZ = value
+                }
             }
 
             Text {
@@ -485,6 +527,7 @@ Item {
         }
         function onSourceInfoChanged() {
             ceilingSlider.value = cloudGeometry.cutoffZ
+            mapCanvasView.startCeilingReveal()
         }
     }
 
