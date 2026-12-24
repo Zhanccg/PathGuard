@@ -32,17 +32,6 @@ Window {
         }
     }
 
-    function navStatusText(status) {
-        switch (status) {
-            case "idle": return "待机"
-            case "navigating": return "导航中"
-            case "replanning": return "重新规划中"
-            case "arrived": return "已到达"
-            case "blocked": return "受阻"
-            default: return status
-        }
-    }
-
     Component.onCompleted: {
         if (Screen.desktopAvailableWidth > 0) {
             width = Math.min(1440, Screen.desktopAvailableWidth * 0.92)
@@ -51,24 +40,26 @@ Window {
     }
 
     SplitView {
+        id: rootSplit
         anchors.fill: parent
         anchors.margins: 12
         orientation: Qt.Horizontal
         handle: Rectangle {
-            implicitWidth: 1
-            implicitHeight: 1
+            implicitWidth: 6
+            implicitHeight: rootSplit.height
             color: "transparent"
         }
 
         // ==================== 左侧控制列 ====================
         SplitView {
+            id: leftPanelSplit
             orientation: Qt.Vertical
             SplitView.minimumWidth: 180
             SplitView.preferredWidth: Math.max(205, Math.min(250, appWindow.width * 0.17))
             SplitView.maximumWidth: Math.max(240, appWindow.width * 0.45)
             handle: Rectangle {
-                implicitWidth: 1
-                implicitHeight: 1
+                implicitWidth: leftPanelSplit.width
+                implicitHeight: 6
                 color: "transparent"
             }
 
@@ -86,32 +77,76 @@ Window {
                 }
             }
 
-            // 2. 毫米波雷达面板
+            // 2. 毫米波雷达 / Hi3861 状态（切换显示）
             Rectangle {
-                SplitView.minimumHeight: 185
-                SplitView.preferredHeight: Math.max(185, Math.min(215, appWindow.height * 0.20))
-                color: panelBg
-                border.color: panelBorder
-                radius: 8
-                clip: true
-                Components.RadarAlertPanel {
-                    anchors.fill: parent
-                    anchors.margins: 2
-                }
-            }
-
-            // 3. Hi3861 状态
-            Rectangle {
-                SplitView.minimumHeight: 130
+                id: radarCanePanel
+                property bool showRadar: true
+                SplitView.minimumHeight: 160
                 SplitView.fillHeight: true
                 color: panelBg
                 border.color: panelBorder
                 radius: 8
                 clip: true
-                Components.Hi3861 {
+
+                ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 2
+                    anchors.margins: 8
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Button {
+                            Layout.fillWidth: true
+                            text: "毫米波雷达"
+                            highlighted: radarCanePanel.showRadar
+                            font.pixelSize: 12
+                            palette.buttonText: "#FFFFFF"
+                            background: Rectangle {
+                                color: radarCanePanel.showRadar ? "#2A5A8A" : "#1A233A"
+                                border.color: radarCanePanel.showRadar ? "#00E5FF" : panelBorder
+                                radius: 4
+                            }
+                            onClicked: radarCanePanel.showRadar = true
+                        }
+                        Button {
+                            Layout.fillWidth: true
+                            text: "Hi3861 状态"
+                            highlighted: !radarCanePanel.showRadar
+                            font.pixelSize: 12
+                            palette.buttonText: "#FFFFFF"
+                            background: Rectangle {
+                                color: !radarCanePanel.showRadar ? "#2A5A8A" : "#1A233A"
+                                border.color: !radarCanePanel.showRadar ? "#00E5FF" : panelBorder
+                                radius: 4
+                            }
+                            onClicked: radarCanePanel.showRadar = false
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        Components.RadarAlertPanel {
+                            anchors.fill: parent
+                            visible: radarCanePanel.showRadar
+                            showBackground: false
+                        }
+                        Components.Hi3861 {
+                            anchors.fill: parent
+                            visible: !radarCanePanel.showRadar
+                            showBackground: false
+                        }
+                    }
                 }
+            }
+
+            // 3. 导航与控制面板
+            Components.NavControlPanel {
+                SplitView.minimumHeight: 180
+                SplitView.preferredHeight: Math.max(180, Math.min(250, appWindow.height * 0.24))
             }
         }
 
@@ -160,146 +195,42 @@ Window {
                 }
             }
 
-            SplitView {
+            // 1. 2D 栅格地图视图
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                orientation: Qt.Vertical
-                handle: Rectangle {
-                    implicitWidth: 1
-                    implicitHeight: 1
-                    color: "transparent"
+                Layout.minimumHeight: 260
+                color: panelBg
+                border.color: panelBorder
+                radius: 8
+                clip: true
+
+                Components.MapCanvasView {
+                    anchors.fill: parent
+                    anchors.margins: 2
                 }
 
-                // 1. 2D 栅格地图视图
-                Rectangle {
-                    SplitView.minimumHeight: 260
-                    SplitView.fillHeight: true
-                    color: panelBg
-                    border.color: panelBorder
-                    radius: 8
-                    clip: true
-
-                    Components.MapCanvasView {
-                        anchors.fill: parent
-                        anchors.margins: 2
-                    }
-
-                    Text {
-                        id: mapTitle
-                        text: "3D 点云地图 / 2D 栅格地图 · 实时定位 / 规划路径 / 临时障碍物"
-                        color: "white"
-                        font.pixelSize: 15
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.margins: 12
-                        z: 10
-                    }
-                    Text {
-                        text: "3D 点云：拖动旋转/转向、滚轮缩放，第一人称或自由漫游支持 WASD 移动、Q/E 升降  ·  2D 模式：左键设目的地、右键注入模拟障碍物"
-                        color: "#8892B0"
-                        font.pixelSize: 11
-                        anchors.top: mapTitle.bottom
-                        anchors.topMargin: 4
-                        anchors.left: mapTitle.left
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        wrapMode: Text.WordWrap
-                        z: 10
-                    }
+                Text {
+                    id: mapTitle
+                    text: "3D 点云地图 / 2D 栅格地图"
+                    color: "white"
+                    font.pixelSize: 15
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.margins: 12
+                    z: 10
                 }
-
-                // 2. 底部导航与控制面板
-                Rectangle {
-                    SplitView.minimumHeight: 170
-                    SplitView.preferredHeight: Math.max(170, Math.min(210, appWindow.height * 0.20))
-                    color: panelBg
-                    border.color: panelBorder
-                    radius: 8
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 12
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            spacing: 5
-
-                            Text {
-                                text: "导航状态: " + navStatusText(hub.navStatus)
-                                color: themeCyan
-                                font.bold: true
-                                font.pixelSize: 14
-                            }
-                            Text {
-                                text: "历史播报：“" + (hub.latestVoiceText.length > 0 ? hub.latestVoiceText : "暂无播报") + "”"
-                                color: "#A0B0D0"
-                                font.pixelSize: 12
-                                wrapMode: Text.WordWrap
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: hub.alertLevel >= 3
-                                    ? "紧急告警，请立即停步"
-                                    : (hub.alertLevel >= 2 ? "发现障碍，正在避让/重规划"
-                                        : (hub.plannedPath.length > 0 ? "正在导航至目标点..." : "待机中"))
-                                color: hub.alertLevel >= 2 ? themeRed : themeCyan
-                                font.pixelSize: 12
-                            }
-
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
-                                visible: hub.pois.length > 0
-                                Repeater {
-                                    model: hub.pois
-                                    Button {
-                                        text: modelData.name
-                                        font.pixelSize: 11
-                                        background: Rectangle { color: '#ffffff'; border.color: panelBorder; radius: 4 }
-                                        onClicked: hub.startNavTo(modelData.xM, modelData.yM, modelData.name)
-                                    }
-                                }
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredWidth: 140
-                            Layout.minimumWidth: 120
-                            spacing: 4
-
-                            Button {
-                                text: "校准起点"
-                                palette.buttonText: "#FFFFFF"
-                                font.pixelSize: 12
-                                background: Rectangle { color: Qt.rgba(0.04, 0.31, 0.11); border.color: Qt.rgba(0.04, 0.31, 0.11); radius: 4 }
-                                onClicked: hub.calibrateOrigin()
-                            }
-                            Button {
-                                text: "模拟前方障碍"
-                                palette.buttonText: "#FFFFFF"
-                                font.pixelSize: 12
-                                background: Rectangle { color: '#cbd04a'; border.color: '#e2d14f'; radius: 4 }
-                                onClicked: hub.injectObstacleAhead()
-                            }
-                            Button {
-                                text: "暂停导航"
-                                palette.buttonText: "#FFFFFF"
-                                font.pixelSize: 12
-                                background: Rectangle { color: '#218c88'; border.color: panelBorder; radius: 4 }
-                                onClicked: hub.pauseNav()
-                            }
-                            Button {
-                                text: "紧急警告"
-                                palette.buttonText: "#FFFFFF"
-                                font.pixelSize: 12
-                                background: Rectangle { color: "#4A1010"; border.color: themeRed; radius: 4 }
-                                onClicked: hub.triggerEmergency()
-                            }
-                        }
-                    }
+                Text {
+                    text: "3D 点云：拖动旋转/转向、滚轮缩放，第一人称或自由漫游支持 WASD 移动、Q/E 升降  ·  2D 模式：左键设目的地、右键注入模拟障碍物"
+                    color: "#8892B0"
+                    font.pixelSize: 11
+                    anchors.top: mapTitle.bottom
+                    anchors.topMargin: 4
+                    anchors.left: mapTitle.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    wrapMode: Text.WordWrap
+                    z: 10
                 }
             }
         }

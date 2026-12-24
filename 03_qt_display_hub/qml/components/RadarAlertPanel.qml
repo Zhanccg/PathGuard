@@ -22,6 +22,7 @@ Item {
     property real targetDistance: hub.radarDistM
     property real maxRange: 4.0
     property real sweepAngle: -halfFov
+    property bool showBackground: true
 
     readonly property real fov: 120.0
     readonly property real halfFov: fov / 2.0
@@ -51,10 +52,10 @@ Item {
     // ================= 整体背景卡片 =================
     Rectangle {
         anchors.fill: parent
-        color: root.bgColor
+        color: root.showBackground ? root.bgColor : "transparent"
         radius: 8
-        border.color: root.borderColor
-        border.width: 1
+        border.color: root.showBackground ? root.borderColor : "transparent"
+        border.width: root.showBackground ? 1 : 0
 
         // 雷达绘制区域
         Item {

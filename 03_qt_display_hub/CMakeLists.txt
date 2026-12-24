@@ -30,6 +30,7 @@ qt_add_qml_module(PathGuardHub
         qml/components/RadarAlertPanel.qml
         qml/components/Statuspanel.qml
         qml/components/Hi3861.qml
+        qml/components/NavControlPanel.qml
         qml/js/CoordTransform.js
 )
 

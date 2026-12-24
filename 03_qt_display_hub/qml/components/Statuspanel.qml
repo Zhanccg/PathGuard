@@ -11,7 +11,9 @@ Rectangle {
     property color textColor: "#E0E6F0"
     property color textLabelColor: "#8892B0"
 
-    readonly property real uiScale: Math.max(2.0, Math.min(8.0, Math.min(width / 230, height / 290)))
+    readonly property real hScale: Math.max(1.0, Math.min(5.0, width / 230))
+    readonly property real vScale: Math.max(1.0, Math.min(5.0, height / 290))
+    readonly property real uiScale: (hScale + vScale) * 0.5
     readonly property int bodyFontSize: Math.max(8, Math.round(13 * uiScale))
     readonly property int titleFontSize: Math.max(10, Math.round(15 * uiScale))
 
@@ -29,8 +31,11 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Math.round(12 * root.uiScale)
-        spacing: Math.round(8 * root.uiScale)
+        anchors.leftMargin: Math.round(12 * root.hScale)
+        anchors.rightMargin: Math.round(12 * root.hScale)
+        anchors.topMargin: Math.round(12 * root.vScale)
+        anchors.bottomMargin: Math.round(12 * root.vScale)
+        spacing: Math.round(8 * root.vScale)
 
         Text {
             text: "实时定位"
@@ -41,22 +46,22 @@ Rectangle {
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            rowSpacing: Math.round(6 * root.uiScale)
-            columnSpacing: Math.round(12 * root.uiScale)
+            rowSpacing: Math.round(6 * root.vScale)
+            columnSpacing: Math.round(36 * root.hScale)
 
-            Text { text: "x:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "x:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.poseX.toFixed(2) + " m"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "y:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "y:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.poseY.toFixed(2) + " m"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "偏航角:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "偏航角:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.yawDeg.toFixed(0) + "°"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "步数:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "步数:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.stepCount.toString(); color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "IMU 源:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "IMU 源:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text {
                 text: root.imuSourceText(hub.imuSourceMode)
                 color: root.textColor
@@ -65,19 +70,19 @@ Rectangle {
                 elide: Text.ElideRight
             }
 
-            Text { text: "置信度:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "置信度:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: (hub.locConfidence * 100).toFixed(0) + "%"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "定位误差:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "定位误差:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.posStdM.toFixed(2) + " m"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "步态动作:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "步态动作:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.currentActivity; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "步长系数:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "步长系数:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.estimatedStrideScale.toFixed(2); color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "地图纠偏:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.uiScale) }
+            Text { text: "地图纠偏:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.mapClamped ? "已纠偏" : "正常"; color: hub.mapClamped ? "#FFB300" : root.textColor; font.pixelSize: root.bodyFontSize }
         }
     }
