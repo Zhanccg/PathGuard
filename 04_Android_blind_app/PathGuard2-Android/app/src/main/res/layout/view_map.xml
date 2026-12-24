@@ -225,6 +225,22 @@
                             android:textSize="12.5sp" />
 
                         <TextView
+                            android:id="@+id/btn_map_env"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="室外地图"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
                             android:id="@+id/tv_mode"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
@@ -256,12 +272,72 @@
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
-                    <com.pathguard2.app.MapView
-                        android:id="@+id/map_view"
+                    <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:background="#0F141B" />
+                        android:layout_weight="1">
+
+                        <com.pathguard2.app.MapView
+                            android:id="@+id/map_view"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="#0F141B" />
+
+                        <!-- 室外高德地图容器与隐私/鉴权门禁 -->
+                        <FrameLayout
+                            android:id="@+id/amap_container"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:visibility="gone" />
+
+                        <LinearLayout
+                            android:id="@+id/layout_map_gate"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@color/bg"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="24dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/tv_map_gate_title"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="高德地图"
+                                android:textColor="@color/text_primary"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_map_gate_message"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center"
+                                android:lineSpacingExtra="2dp"
+                                android:text="正在准备高德地图…"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/btn_map_gate_action"
+                                android:layout_width="wrap_content"
+                                android:layout_height="42dp"
+                                android:layout_marginTop="14dp"
+                                android:background="@drawable/bg_amber"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:paddingStart="22dp"
+                                android:paddingEnd="22dp"
+                                android:text="同意并开启"
+                                android:textColor="@color/surface"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </FrameLayout>
                 </LinearLayout>
 
                 <!-- 右侧面板 -->

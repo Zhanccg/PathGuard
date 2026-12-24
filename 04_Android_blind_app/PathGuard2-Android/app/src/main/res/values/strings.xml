@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PathGuard2</string>
+    <!-- 高德开放平台 Android Key（绑定 com.pathguard2.app + 签名 SHA1；仅本地填写，勿上传） -->
+    <string name="amap_api_key" translatable="false">YOUR_AMAP_ANDROID_API_KEY</string>
 </resources>

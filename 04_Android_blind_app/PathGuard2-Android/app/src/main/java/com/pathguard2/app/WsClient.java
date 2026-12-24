@@ -238,6 +238,20 @@ public class WsClient {
         }
     }
 
+    public void sendAmapLocation(long ts, double lat, double lon,
+                                 double accuracyM, double bearingDeg,
+                                 double speedMS, int locationType,
+                                 int errorCode, String address) {
+        if (!connected || ws == null) return;
+        try {
+            String text = Protocol.amapLocationFrame(ts, lat, lon, accuracyM,
+                    bearingDeg, speedMS, locationType, errorCode, address).toString();
+            ws.send(text);
+        } catch (JSONException e) {
+            Log.e(TAG, "发送高德定位失败：" + e.getMessage());
+        }
+    }
+
     public void close() {
         manualClosed = true;
         reconnectScheduled = false;

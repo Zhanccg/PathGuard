@@ -41,6 +41,8 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     // 仅用于和队友电脑 9001 的局域网 WebSocket 通信
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // 高德室外街道地图与定位（室内离线主链路不依赖）
+    implementation 'com.amap.api:3dmap:10.0.600'
     // 本地离线语音识别 sherpa-onnx（无 Key、不联网）
     implementation(name: 'sherpa-onnx-2.0.4', ext: 'aar')
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'

@@ -186,4 +186,23 @@ public final class Protocol {
         frame.put("y", y);
         return frame;
     }
+
+    /** 契约 04 可选扩展：室外高德定位上行帧（0.5Hz） */
+    public static JSONObject amapLocationFrame(long ts, double lat, double lon,
+                                               double accuracyM, double bearingDeg,
+                                               double speedMS, int locationType,
+                                               int errorCode, String address) throws JSONException {
+        JSONObject frame = new JSONObject();
+        frame.put("type", "amap_location");
+        frame.put("ts", ts);
+        frame.put("lat", lat);
+        frame.put("lon", lon);
+        frame.put("accuracyM", accuracyM);
+        frame.put("bearingDeg", bearingDeg);
+        frame.put("speedMS", speedMS);
+        frame.put("locationType", locationType);
+        frame.put("errorCode", errorCode);
+        frame.put("address", address == null ? "" : address);
+        return frame;
+    }
 }

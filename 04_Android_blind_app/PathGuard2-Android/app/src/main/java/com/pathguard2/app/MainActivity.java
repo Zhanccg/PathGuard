@@ -31,6 +31,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.amap.api.location.AMapLocation;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -83,8 +85,14 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout navBlind, navDashboard, navMap, navMemory;
     private View navBlindBox, navDashboardBox, navMapBox, navMemoryBox;
     private TextView navBlindLabel, navDashboardLabel, navMapLabel, navMemoryLabel;
-    private TextView btnMapBack, btnMapResetView, tvMapLocationStatus;
+    private TextView btnMapBack, btnMapResetView, tvMapLocationStatus, btnMapEnv;
     private MapView mapViewIndoor;
+    // 高德室外街道地图与定位（仅室外模式启用）
+    private AmapPanel amapPanel;
+    private FrameLayout amapContainer;
+    private View layoutMapGate;
+    private TextView tvMapGateTitle, tvMapGateMessage, btnMapGateAction;
+    private Bundle pendingMapSavedState;
 
     // 模型后台数据页（原「完整」页替换）
     private View backendPanel;
@@ -231,6 +239,7 @@ public class MainActivity extends AppCompatActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_main);
 
+        pendingMapSavedState = savedInstanceState;
         bindViews();
         setupClicks();
         voice = new VoiceHaptic(this);
@@ -379,12 +388,14 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        if (amapPanel != null && currentTab == TAB_MAP && isOutdoor) amapPanel.onResume();
         uiHandler.removeCallbacks(staleCheck);
         uiHandler.postDelayed(staleCheck, 1000);
     }
 
     @Override
     protected void onPause() {
+        if (amapPanel != null) amapPanel.onPause();
         activityResumed = false;
         uiHandler.removeCallbacks(staleCheck);
         offlineSeq++;
@@ -399,6 +410,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (amapPanel != null && amapPanel.onRequestPermissionsResult(requestCode, grantResults)) return;
         if (requestCode != REQ_RECORD_AUDIO) return;
         boolean granted = grantResults != null && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
@@ -463,6 +475,17 @@ public class MainActivity extends AppCompatActivity {
         navMemoryLabel = findViewById(R.id.nav_memory_label);
         btnMapBack = findViewById(R.id.btn_map_back);
         tvMapLocationStatus = findViewById(R.id.tv_map_location_status);
+        btnMapEnv = findViewById(R.id.btn_map_env);
+        amapContainer = findViewById(R.id.amap_container);
+        layoutMapGate = findViewById(R.id.layout_map_gate);
+        tvMapGateTitle = findViewById(R.id.tv_map_gate_title);
+        tvMapGateMessage = findViewById(R.id.tv_map_gate_message);
+        btnMapGateAction = findViewById(R.id.btn_map_gate_action);
+        amapPanel = new AmapPanel(this, amapContainer, layoutMapGate,
+                tvMapGateTitle, tvMapGateMessage, btnMapGateAction,
+                tvMapLocationStatus, pendingMapSavedState);
+        amapPanel.setLocationCallback(this::onOutdoorAmapLocation);
+        if (!isOutdoor) tvMapLocationStatus.setText("等待队友电脑下发场景/导航数据");
 
         backendPanel = findViewById(R.id.backend_panel);
         tvBackendModelPill = findViewById(R.id.tv_backend_model_pill);
@@ -551,6 +574,7 @@ public class MainActivity extends AppCompatActivity {
         navMap.setOnClickListener(v -> switchTab(TAB_MAP));
         navMemory.setOnClickListener(v -> switchTab(TAB_MEMORY));
         btnMapBack.setOnClickListener(v -> switchTab(TAB_BLIND));
+        btnMapEnv.setOnClickListener(v -> toggleSceneMode());
         btnMemAdd.setOnClickListener(v -> showAddMemoryDialog());
         btnMemClear.setOnClickListener(v -> confirmClearMemory());
     }
@@ -2501,11 +2525,14 @@ public class MainActivity extends AppCompatActivity {
             backendPanel.setVisibility(tab == TAB_DASHBOARD ? View.VISIBLE : View.GONE);
             mapPanel.setVisibility(tab == TAB_MAP ? View.VISIBLE : View.GONE);
             memoryPanel.setVisibility(tab == TAB_MEMORY ? View.VISIBLE : View.GONE);
+            if (amapPanel != null && tab != TAB_MAP) amapPanel.setActive(false);
             updateNavUi();
             if (tab == TAB_MEMORY) {
                 refreshMemoryList();
             } else if (tab == TAB_MAP) {
-                mapView.invalidate();
+                applyOutdoorMapUi();
+                if (isOutdoor && amapPanel != null) amapPanel.onTabShown();
+                else mapView.invalidate();
                 updateCards();
                 updateLatency(lastFrameAt);
             } else if (tab == TAB_DASHBOARD) {
@@ -2584,10 +2611,14 @@ public class MainActivity extends AppCompatActivity {
         voice.tapFeedback();
         isOutdoor = outdoor;
         applySceneModeUi();
+        applyOutdoorMapUi();
         if (outdoor) {
-            if (announce) reply("已切换到室外模式。可点底部地图，用高德地图查看街道与当前位置。");
-        } else if (announce) {
-            reply("已切换到室内模式，继续室内语音导航。");
+            if (amapPanel != null) amapPanel.setActive(true);
+            if (currentTab == TAB_MAP && amapPanel != null) amapPanel.onTabShown();
+            if (announce) reply("已切换到室外高德地图，可查看街道与当前位置。说“切到室内”返回室内导航。");
+        } else {
+            if (amapPanel != null) amapPanel.setActive(false);
+            if (announce) reply("已切换到室内模式，继续室内语音导航。");
         }
     }
 
@@ -2595,6 +2626,33 @@ public class MainActivity extends AppCompatActivity {
         if (btnSceneMode == null) return;
         btnSceneMode.setText(isOutdoor ? "室外" : "室内");
         btnSceneMode.setContentDescription(isOutdoor ? "当前室外模式，点击切回室内" : "当前室内模式，点击切换到室外");
+    }
+
+    /** 地图页室内图 / 室外高德图切换 */
+    private void applyOutdoorMapUi() {
+        if (btnMapEnv == null || amapContainer == null || layoutMapGate == null) return;
+        btnMapEnv.setText(isOutdoor ? "室内地图" : "室外地图");
+        btnMapEnv.setContentDescription(isOutdoor
+                ? "当前高德室外地图，点击切回室内导航图"
+                : "当前室内导航图，点击切换到高德室外地图");
+        mapView.setVisibility(isOutdoor ? View.GONE : View.VISIBLE);
+        amapContainer.setVisibility(isOutdoor ? View.VISIBLE : View.GONE);
+        layoutMapGate.setVisibility(isOutdoor && amapPanel != null && !amapPanel.isReady()
+                ? View.VISIBLE : View.GONE);
+        if (!isOutdoor) {
+            tvMapLocationStatus.setText("室内导航模式 · 等待场景/导航数据");
+            mapView.invalidate();
+        }
+    }
+
+    /** 契约 04 可选扩展：室外高德定位按 0.5Hz 上报给 PC 中枢 */
+    private void onOutdoorAmapLocation(AMapLocation loc) {
+        if (loc == null || loc.getErrorCode() != 0 || ws == null) return;
+        ws.sendAmapLocation(
+                System.currentTimeMillis(),
+                loc.getLatitude(), loc.getLongitude(),
+                loc.getAccuracy(), loc.getBearing(), loc.getSpeed(),
+                loc.getLocationType(), loc.getErrorCode(), loc.getAddress());
     }
 
     private void updateBlindStatus() {
@@ -2807,11 +2865,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
+        if (amapPanel != null) amapPanel.onSaveInstanceState(outState);
         super.onSaveInstanceState(outState);
     }
 
     @Override
     protected void onDestroy() {
+        if (amapPanel != null) amapPanel.onDestroy();
         offlineSeq++;
         if (connectivityManager != null && networkCallback != null) {
             try {
