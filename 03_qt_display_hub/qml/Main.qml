@@ -135,8 +135,8 @@ Window {
                         font.pixelSize: 13
                     }
                     Text {
-                        text: hub.harmonyOnline ? "● 安卓在线" : "● 安卓离线"
-                        color: hub.harmonyOnline ? "#00E676" : "#FF5252"
+                        text: hub.androidOnline ? "● 安卓在线" : "● 安卓离线"
+                        color: hub.androidOnline ? "#00E676" : "#FF5252"
                         font.pixelSize: 13
                     }
                     Text { text: "IMU: " + imuSourceText(hub.imuSourceMode); color: textColor; font.pixelSize: 13 }

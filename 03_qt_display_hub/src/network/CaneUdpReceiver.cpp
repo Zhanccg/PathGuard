@@ -27,15 +27,15 @@ ImuSource parseMountSource(const QJsonValue& mountVal) {
     if (mountVal.isString()) {
         const QString s = mountVal.toString().toLower();
         if (s.contains(QStringLiteral("waist"))) return ImuSource::WaistExternalImu;
-        if (s.contains(QStringLiteral("phone"))) return ImuSource::HarmonyPhoneImu;
+        if (s.contains(QStringLiteral("phone"))) return ImuSource::AndroidPhoneImu;
         return ImuSource::CaneExternalImu;
     }
     if (mountVal.isDouble()) {
         const int m = mountVal.toInt(0);
         if (m == static_cast<int>(ImuSource::WaistExternalImu))
             return ImuSource::WaistExternalImu;
-        if (m == static_cast<int>(ImuSource::HarmonyPhoneImu))
-            return ImuSource::HarmonyPhoneImu;
+        if (m == static_cast<int>(ImuSource::AndroidPhoneImu))
+            return ImuSource::AndroidPhoneImu;
     }
     return ImuSource::CaneExternalImu;
 }

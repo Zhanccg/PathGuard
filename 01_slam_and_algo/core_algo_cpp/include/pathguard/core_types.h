@@ -45,7 +45,6 @@ struct MapMetaInfo {
 enum class ImuSource : uint8_t {
     CaneExternalImu  = 0,  ///< 导盲杖内 JY61P (需考虑杖体倾斜安装角度补偿)
     AndroidPhoneImu  = 1,  ///< Android 平板/手机自带 IMU (ImuCollector.java -> phone_imu，9轴含磁力计)
-    HarmonyPhoneImu  = 1,  ///< 历史兼容别名，保证旧版 Qt 模板源码零改动编译
     WaistExternalImu = 2   ///< 腰部佩戴 JY61P（推荐主模式：用于深度学习步态模型与高频主航向估计）
 };
 

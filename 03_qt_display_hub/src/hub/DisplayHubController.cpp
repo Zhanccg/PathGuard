@@ -903,7 +903,7 @@ void DisplayHubController::onNavStateTimer() {
     publishNavState(false);
 }
 
-// ---------------- 鸿蒙上行 ----------------
+// ---------------- Android 上行 ----------------
 
 void DisplayHubController::onAndroidCmd(const QString& action,
                                         const QJsonObject& payload) {
@@ -944,7 +944,7 @@ void DisplayHubController::syncImuSourceConfig(const ImuSample& imu) {
             mode = QStringLiteral("waist");
             mount = RadarMountMode::WaistHorizontal;
             break;
-        case ImuSource::HarmonyPhoneImu:
+        case ImuSource::AndroidPhoneImu:
             mode = QStringLiteral("phone");
             mount = RadarMountMode::IndependentUnaligned;
             break;
@@ -1007,7 +1007,7 @@ void DisplayHubController::onCanePacket(bool hasImu,
         syncImuSourceConfig(use_imu);
     } else if (has_phone_imu_) {
         use_imu = last_phone_imu_;
-        use_imu.source = ImuSource::HarmonyPhoneImu;
+        use_imu.source = ImuSource::AndroidPhoneImu;
         syncImuSourceConfig(use_imu);
     } else {
         syncImuSourceConfig(use_imu);

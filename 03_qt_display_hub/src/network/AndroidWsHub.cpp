@@ -54,7 +54,7 @@ AndroidWsHub::AndroidWsHub(uint16_t port, QObject* parent)
                 } else if (type == QStringLiteral("phone_imu")) {
                     // 契约 04: 单位已为 g / deg/s / deg
                     ImuSample imu{};
-                    imu.source = ImuSource::HarmonyPhoneImu;
+                    imu.source = ImuSource::AndroidPhoneImu;
                     imu.timestamp_ms = static_cast<uint64_t>(
                         o.value("ts").toDouble(0));
                     imu.ax_g = o.value("ax").toDouble(0.0);

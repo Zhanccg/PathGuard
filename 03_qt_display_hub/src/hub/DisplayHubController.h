@@ -1,7 +1,7 @@
 #pragma once
 /**
  * @file DisplayHubController.h
- * @brief 成员 3 中转调度核心：按契约 01~04 对接算法、Hi3861 与鸿蒙
+ * @brief 成员 3 中转调度核心：按契约 01~04 对接算法、Hi3861 与 Android 端
  */
 #include <QObject>
 #include <QString>
@@ -24,7 +24,6 @@ class DisplayHubController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool caneOnline READ caneOnline NOTIFY statusChanged)
     Q_PROPERTY(bool androidOnline READ androidOnline NOTIFY statusChanged)
-    Q_PROPERTY(bool harmonyOnline READ harmonyOnline NOTIFY statusChanged)
     Q_PROPERTY(QString imuSourceMode READ imuSourceMode NOTIFY statusChanged)
     Q_PROPERTY(bool gaitModelActive READ gaitModelActive NOTIFY statusChanged)
     Q_PROPERTY(double canePacketRateHz READ canePacketRateHz NOTIFY caneTelemetryChanged)
@@ -71,7 +70,6 @@ public:
 
     bool caneOnline() const { return cane_online_; }
     bool androidOnline() const { return android_online_; }
-    bool harmonyOnline() const { return android_online_; }
     QString imuSourceMode() const { return imu_source_mode_; }
     bool gaitModelActive() const { return gait_model_active_; }
     double canePacketRateHz() const;
