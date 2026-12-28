@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0",
+  "watermark": "REAL_DATA",
+  "model_type": "shallow_rf",
+  "model_params": {
+    "n_estimators": 12,
+    "max_depth": 4,
+    "min_samples_leaf": 4,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "threshold": 0.71,
+  "threshold_source": "validation_set_selected",
+  "deadzone_std": 0.025,
+  "win_size": 50,
+  "stride_size": 10,
+  "target_hz": 50.0,
+  "vote_k": 3,
+  "peak_min_height_g": 1.1,
+  "peak_min_span_g": 0.12,
+  "min_step_interval_ms": 320,
+  "startup_recover_ms": 650,
+  "weinberg_k": 0.52
+}

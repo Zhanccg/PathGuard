@@ -297,6 +297,11 @@ def export_model_to_hi3861_header(
     threshold: float,
     out_header_path: Path,
     deadzone_std: float = 0.025,
+    vote_k: int = 3,
+    peak_min_height_g: float = 1.10,
+    peak_min_span_g: float = 0.12,
+    min_step_interval_ms: int = 320,
+    startup_recover_ms: int = 650,
     sample_raw_windows: Optional[np.ndarray] = None,
     sample_expected_probs: Optional[np.ndarray] = None,
 ) -> dict:
@@ -309,8 +314,10 @@ def export_model_to_hi3861_header(
 
     if model_type == "logreg":
         model_c = _generate_logreg_c(model_obj, threshold, deadzone_std)
+        math_include = "#include <math.h>\n"
     elif model_type == "shallow_rf":
         model_c = _generate_rf_c(model_obj, threshold, deadzone_std)
+        math_include = ""
     else:
         raise ValueError(f"Unsupported Hi3861 export model_type: {model_type}")
 
@@ -321,16 +328,20 @@ def export_model_to_hi3861_header(
  * Feature layout (16 float32 values from 50-frame 1.0s @ 50Hz window):
 {feat_comment}
  *
- * Integration tip in cane_main_app.c:
- *   Maintain 50-sample ring buffers for ax, ay, az, gz, roll, pitch; every 10 frames (0.2s),
- *   call gait_infer_window_50hz(...) and attach "mv":%u,"mvp":%.2f to UDP JSON.
+ * Unified deployment parameters (synced with deploy_config.json):
+ *   threshold={threshold:.4f}, deadzone_std={deadzone_std:.4f}, vote_k={vote_k},
+ *   peak_min_height_g={peak_min_height_g:.2f}, peak_min_span_g={peak_min_span_g:.2f},
+ *   min_step_interval_ms={min_step_interval_ms}, startup_recover_ms={startup_recover_ms}
+ *
+ * Integration in cane_main_app.c:
+ *   Call gait_tracker_push_50hz(&s_gait_tracker, ax, ay, az, gz, roll, pitch, now_ms)
+ *   and append "mv","mvp","steps","step_ts","step_span" to UDP :8888 JSON.
  */
 
 #ifndef PATHGUARD_GAIT_BINARY_MODEL_H
 #define PATHGUARD_GAIT_BINARY_MODEL_H
 
-#include <math.h>
-#include <stdint.h>
+{math_include}#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {{
@@ -374,13 +385,13 @@ static inline uint8_t gait_infer_window_50hz(
 }}
 
 /* ==================== Streaming 50Hz Motion Gate + Anti-Shake Step Counter ==================== */
-#define GAIT_TRACKER_STRIDE           10U      /* 10 frames @ 50Hz = 0.2s inference update */
-#define GAIT_TRACKER_VOTE_K           3U       /* 3-window majority vote anti-jitter (0.6s) */
-#define GAIT_TRACKER_DEFAULT_THR      0.70f    /* Balanced anti-drift + slow_walk retention */
-#define GAIT_PEAK_MIN_HEIGHT_G        1.10f    /* Foot-strike peak minimum |a| (g) */
-#define GAIT_PEAK_MIN_SPAN_G          0.12f    /* Peak-to-valley prominence minimum (g) */
-#define GAIT_MIN_STEP_INTERVAL_MS     320U     /* Physiological min interval between steps (ms) */
-#define GAIT_STARTUP_RECOVER_MS       650U     /* Recover 1st step when gate flips 0 -> 1 */
+#define GAIT_TRACKER_STRIDE           10U                      /* 10 frames @ 50Hz = 0.2s inference update */
+#define GAIT_TRACKER_VOTE_K           {int(vote_k)}U                       /* majority vote anti-jitter window */
+#define GAIT_TRACKER_DEFAULT_THR      GAIT_DEFAULT_THRESHOLD   /* Unified with validation-selected threshold */
+#define GAIT_PEAK_MIN_HEIGHT_G        {peak_min_height_g:.4f}f                  /* Foot-strike peak minimum |a| (g) */
+#define GAIT_PEAK_MIN_SPAN_G          {peak_min_span_g:.4f}f                  /* Peak-to-valley prominence minimum (g) */
+#define GAIT_MIN_STEP_INTERVAL_MS     {int(min_step_interval_ms)}U                     /* Physiological min interval between steps (ms) */
+#define GAIT_STARTUP_RECOVER_MS       {int(startup_recover_ms)}U                     /* Recover 1st step when gate flips 0 -> 1 */
 
 typedef struct {{
     float ax[GAIT_WIN_SIZE];
@@ -404,15 +415,17 @@ typedef struct {{
     float sm_prev2;
     float sm_prev1;
     float valley_min;
-    uint32_t last_step_ms;
     uint8_t has_last_step;
     uint32_t pending_peak_ms;
+    float pending_peak_span_g;
     uint8_t has_pending_peak;
 
     /* Public outputs ready to serialize into UDP JSON */
-    uint8_t mv;             /* 1 = FORWARD walking, 0 = STATIC (stop / shake / turn) */
-    float mvp;              /* Latest P(FORWARD) probability in [0.0, 1.0] */
-    uint32_t total_steps;   /* Cumulative anti-shake forward step counter */
+    uint8_t mv;                 /* 1 = FORWARD walking, 0 = STATIC (stop / shake / turn) */
+    float mvp;                  /* Latest P(FORWARD) probability in [0.0, 1.0] */
+    uint32_t total_steps;       /* Cumulative anti-shake forward step counter */
+    uint32_t last_step_ms;      /* Valid foot-strike timestamp (boot ms, 0 if none yet) */
+    float last_step_span_g;     /* Latest valid step peak-to-valley |a| span (g, for Weinberg) */
 }} GaitStepTracker;
 
 static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {{
@@ -434,17 +447,19 @@ static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {{
     tr->sm_prev2 = 1.0f;
     tr->sm_prev1 = 1.0f;
     tr->valley_min = 1.0f;
-    tr->last_step_ms = 0U;
     tr->has_last_step = 0U;
     tr->pending_peak_ms = 0U;
+    tr->pending_peak_span_g = 0.0f;
     tr->has_pending_peak = 0U;
 
     tr->mv = 0U;
     tr->mvp = 0.0f;
     tr->total_steps = 0U;
+    tr->last_step_ms = 0U;
+    tr->last_step_span_g = 0.0f;
 }}
 
-/* Call on IMU timeout (has_imu==0): freezes mv/mvp cleanly while PRESERVING total_steps */
+/* Call on IMU timeout (has_imu==0): freezes mv/mvp cleanly while PRESERVING total_steps & last_step_* */
 static inline void gait_tracker_on_timeout(GaitStepTracker *tr) {{
     if (!tr) return;
     tr->count = 0U;
@@ -452,18 +467,23 @@ static inline void gait_tracker_on_timeout(GaitStepTracker *tr) {{
     tr->vote_cnt = 0U;
     tr->a_hist_cnt = 0U;
     tr->has_pending_peak = 0U;
+    tr->pending_peak_span_g = 0.0f;
     tr->mv = 0U;
     tr->mvp = 0.0f;
 }}
 
-/* Push one 50Hz JY61P sample; updates tr->mv, tr->mvp, and tr->total_steps in place (<0.5ms). */
-static inline void gait_tracker_push_50hz(
+/**
+ * @brief Push one 50Hz JY61P sample; updates mv, mvp, total_steps, last_step_ms, last_step_span_g.
+ * @return 1 if an inference window ran on this call (for exact hi_get_us() profiling), 0 otherwise.
+ */
+static inline uint8_t gait_tracker_push_50hz(
     GaitStepTracker *tr,
     float ax, float ay, float az,
     float gz, float roll, float pitch,
     uint32_t now_ms
 ) {{
-    if (!tr) return;
+    if (!tr) return 0U;
+    uint8_t did_infer = 0U;
 
     /* 1. Push sample into 50-frame circular buffer */
     tr->ax[tr->head] = ax;
@@ -479,6 +499,7 @@ static inline void gait_tracker_push_50hz(
     /* 2. Run TinyML inference every 10 frames (0.2s) once 50 frames are full */
     if (tr->count >= GAIT_WIN_SIZE && tr->since_infer >= GAIT_TRACKER_STRIDE) {{
         tr->since_infer = 0U;
+        did_infer = 1U;
         float w_ax[GAIT_WIN_SIZE], w_ay[GAIT_WIN_SIZE], w_az[GAIT_WIN_SIZE];
         float w_gz[GAIT_WIN_SIZE], w_r[GAIT_WIN_SIZE], w_p[GAIT_WIN_SIZE];
         for (uint16_t i = 0; i < GAIT_WIN_SIZE; ++i) {{
@@ -499,17 +520,19 @@ static inline void gait_tracker_push_50hz(
         uint8_t prev_mv = tr->mv;
         tr->mv = (uint8_t)((ones * 2U >= tr->vote_cnt) ? 1U : 0U);
 
-        /* Startup 1st-step recovery when gate opens 0 -> 1 within 0.65s */
+        /* Startup 1st-step recovery when gate opens 0 -> 1 within GAIT_STARTUP_RECOVER_MS */
         if (prev_mv == 0U && tr->mv == 1U && tr->has_pending_peak != 0U) {{
             if ((now_ms - tr->pending_peak_ms) <= GAIT_STARTUP_RECOVER_MS) {{
                 if (tr->has_last_step == 0U ||
                     (tr->pending_peak_ms - tr->last_step_ms) >= GAIT_MIN_STEP_INTERVAL_MS) {{
                     tr->total_steps++;
                     tr->last_step_ms = tr->pending_peak_ms;
+                    tr->last_step_span_g = tr->pending_peak_span_g;
                     tr->has_last_step = 1U;
                 }}
             }}
             tr->has_pending_peak = 0U;
+            tr->pending_peak_span_g = 0.0f;
         }}
     }}
 
@@ -521,7 +544,7 @@ static inline void gait_tracker_push_50hz(
         tr->sm_prev2 = amag;
         tr->sm_prev1 = amag;
         tr->valley_min = amag;
-        return;
+        return did_infer;
     }}
     tr->a_hist[0] = tr->a_hist[1];
     tr->a_hist[1] = tr->a_hist[2];
@@ -541,10 +564,13 @@ static inline void gait_tracker_push_50hz(
                 if (tr->mv == 1U) {{
                     tr->total_steps++;
                     tr->last_step_ms = peak_ms;
+                    tr->last_step_span_g = span;
                     tr->has_last_step = 1U;
                     tr->has_pending_peak = 0U;
+                    tr->pending_peak_span_g = 0.0f;
                 }} else {{
                     tr->pending_peak_ms = peak_ms;
+                    tr->pending_peak_span_g = span;
                     tr->has_pending_peak = 1U;
                 }}
                 tr->valley_min = sm_cur;
@@ -554,10 +580,12 @@ static inline void gait_tracker_push_50hz(
 
     if (tr->has_pending_peak != 0U && (now_ms - tr->pending_peak_ms) > GAIT_STARTUP_RECOVER_MS) {{
         tr->has_pending_peak = 0U;
+        tr->pending_peak_span_g = 0.0f;
     }}
 
     tr->sm_prev2 = tr->sm_prev1;
     tr->sm_prev1 = sm_cur;
+    return did_infer;
 }}
 
 #ifdef __cplusplus
@@ -614,7 +642,7 @@ static inline void gait_tracker_push_50hz(
         parity_c_path = out_header_path.parent / "test_c_parity.c"
         parity_c_path.write_text(
             """/* Compile & run in Ubuntu VM or Docker:
- *   gcc -O2 -Wall -Wextra test_c_parity.c -lm -o test_c_parity && ./test_c_parity
+ *   gcc -O2 -Wall -Wextra -Werror -I../../include test_c_parity.c -lm -o test_c_parity && ./test_c_parity
  */
 #include <math.h>
 #include <stdio.h>
@@ -640,22 +668,25 @@ int main(void) {
         if (c_cls != py_cls) mismatch_cls++;
         printf("[%02d] py=%.5f  c=%.5f  diff=%.6f  cls=%d\\n", i, py_prob, c_prob, err, c_cls);
     }
-    printf("\\nModel=%s  MaxProbDiff=%.6f  ClassMismatches=%d/%d\\n",
-           GAIT_MODEL_NAME, max_err, mismatch_cls, NUM_PARITY_SAMPLES);
+    printf("\\nModel=%s  Thr=%.4f  MaxProbDiff=%.6f  ClassMismatches=%d/%d\\n",
+           GAIT_MODEL_NAME, (double)GAIT_DEFAULT_THRESHOLD, (double)max_err, mismatch_cls, NUM_PARITY_SAMPLES);
 
-    /* Also exercise GaitStepTracker streaming API to confirm zero warnings & clean ring-buffer execution */
+    /* Also exercise GaitStepTracker streaming API (including step_ts & step_span) */
     static GaitStepTracker tr;
     gait_tracker_init(&tr, GAIT_TRACKER_DEFAULT_THR);
+    unsigned int infer_calls = 0U;
     for (int i = 0; i < GAIT_WIN_SIZE; ++i) {
-        gait_tracker_push_50hz(
+        infer_calls += (unsigned int)gait_tracker_push_50hz(
             &tr,
             PARITY_SAMPLES[0].ax[i], PARITY_SAMPLES[0].ay[i], PARITY_SAMPLES[0].az[i],
             PARITY_SAMPLES[0].gz[i], PARITY_SAMPLES[0].roll[i], PARITY_SAMPLES[0].pitch[i],
             (uint32_t)(i * 20)
         );
     }
-    printf("Tracker smoke: mv=%u  mvp=%.4f  steps=%u\\n",
-           (unsigned int)tr.mv, tr.mvp, (unsigned int)tr.total_steps);
+    printf("Tracker smoke: sizeof=%u B  infer_calls=%u  mv=%u  mvp=%.4f  steps=%u  step_ts=%u  step_span=%.3f\\n",
+           (unsigned int)sizeof(GaitStepTracker), infer_calls,
+           (unsigned int)tr.mv, (double)tr.mvp, (unsigned int)tr.total_steps,
+           (unsigned int)tr.last_step_ms, (double)tr.last_step_span_g);
     gait_tracker_on_timeout(&tr);
 
     if (max_err < 1e-3f && mismatch_cls == 0) {
@@ -673,6 +704,7 @@ int main(void) {
         "header_path": str(out_header_path),
         "parity_c_path": str(parity_c_path) if parity_c_path else None,
         "model_type": model_type,
+        "threshold": round(float(threshold), 4),
         "est_flash_kb": est_flash_kb,
-        "est_ram_kb": 2.0,
+        "est_ram_kb": 1.32,
     }

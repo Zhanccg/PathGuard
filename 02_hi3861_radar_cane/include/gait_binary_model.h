@@ -20,15 +20,19 @@
  *   [14] rp_ptp
  *   [15] amag_kurt
  *
- * Integration tip in cane_main_app.c:
- *   Maintain 50-sample ring buffers for ax, ay, az, gz, roll, pitch; every 10 frames (0.2s),
- *   call gait_infer_window_50hz(...) and attach "mv":%u,"mvp":%.2f to UDP JSON.
+ * Unified deployment parameters (synced with deploy_config.json):
+ *   threshold=0.7100, deadzone_std=0.0250, vote_k=3,
+ *   peak_min_height_g=1.10, peak_min_span_g=0.12,
+ *   min_step_interval_ms=320, startup_recover_ms=650
+ *
+ * Integration in cane_main_app.c:
+ *   Call gait_tracker_push_50hz(&s_gait_tracker, ax, ay, az, gz, roll, pitch, now_ms)
+ *   and append "mv","mvp","steps","step_ts","step_span" to UDP :8888 JSON.
  */
 
 #ifndef PATHGUARD_GAIT_BINARY_MODEL_H
 #define PATHGUARD_GAIT_BINARY_MODEL_H
 
-#include <math.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -241,85 +245,57 @@ static inline void gait_extract_features_50hz(
 }
 
 
-/* Model type: Shallow RandomForest (16 trees, zero scaler/expf needed) */
+/* Model type: Shallow RandomForest (12 trees, zero scaler/expf needed) */
 #define GAIT_MODEL_NAME          "shallow_rf"
-#define GAIT_DEFAULT_THRESHOLD   0.8000f
+#define GAIT_DEFAULT_THRESHOLD   0.7100f
 #define GAIT_DEADZONE_AMAG_STD   0.0250f
 
 static inline float gait_rf_tree_0(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.2999503f) {
-        if (feat[9] <= 5.0879998f) {
-            if (feat[2] <= 0.0303736f) {
+    if (feat[1] <= 0.2750851f) {
+        if (feat[4] <= 0.0130109f) {
+            if (feat[9] <= 7.8240004f) {
                 return 0.0000000f;
             } else {
-                return 0.1987883f;
+                return 0.1117722f;
             }
         } else {
-            if (feat[8] <= 0.2081502f) {
-                if (feat[1] <= 0.1779274f) {
-                    if (feat[9] <= 23.3439980f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.4781058f;
-                    }
+            if (feat[8] <= 0.2076189f) {
+                if (feat[1] <= 0.1803096f) {
+                    return 0.3348186f;
                 } else {
-                    if (feat[5] <= 0.1447870f) {
-                        return 0.4981025f;
-                    } else {
-                        return 0.0397096f;
-                    }
+                    return 0.0643864f;
                 }
             } else {
-                if (feat[4] <= 0.0166970f) {
-                    if (feat[1] <= 0.1765214f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.2984085f;
-                    }
+                if (feat[15] <= 2.8982658f) {
+                    return 0.3586771f;
                 } else {
-                    if (feat[14] <= 22.5499992f) {
-                        return 0.9177965f;
-                    } else {
-                        return 0.3461063f;
-                    }
+                    return 0.9733282f;
                 }
             }
         }
     } else {
-        if (feat[12] <= 4.5068526f) {
-            if (feat[8] <= 0.4769194f) {
-                if (feat[14] <= 31.0499992f) {
-                    if (feat[15] <= 6.3713732f) {
-                        return 0.9608264f;
-                    } else {
-                        return 0.6346054f;
-                    }
+        if (feat[14] <= 24.7999992f) {
+            if (feat[8] <= 0.4889352f) {
+                if (feat[11] <= 29.2999992f) {
+                    return 1.0000000f;
                 } else {
-                    return 0.0000000f;
+                    return 0.9666027f;
                 }
             } else {
-                if (feat[8] <= 0.4859799f) {
-                    return 0.4267136f;
-                } else {
-                    return 0.0000000f;
-                }
+                return 0.0000000f;
             }
         } else {
-            if (feat[11] <= 55.4000015f) {
-                if (feat[13] <= 2.9068356f) {
-                    return 0.1656151f;
+            if (feat[7] <= 0.3243677f) {
+                if (feat[5] <= 0.3543460f) {
+                    return 0.2740535f;
                 } else {
-                    return 0.0000000f;
+                    return 0.9326241f;
                 }
             } else {
-                if (feat[1] <= 0.7406498f) {
-                    if (feat[6] <= 0.0424768f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.7282302f;
-                    }
+                if (feat[12] <= 10.1874599f) {
+                    return 0.1733685f;
                 } else {
-                    return 0.0000000f;
+                    return 1.0000000f;
                 }
             }
         }
@@ -327,233 +303,125 @@ static inline float gait_rf_tree_0(const float feat[GAIT_NUM_FEATURES]) {
 }
 
 static inline float gait_rf_tree_1(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.1910710f) {
-        if (feat[11] <= 60.4500008f) {
-            if (feat[9] <= 10.0799999f) {
-                if (feat[10] <= 9.0032043f) {
-                    return 0.0000000f;
-                } else {
-                    if (feat[5] <= 0.3560965f) {
-                        return 0.1987883f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            } else {
-                return 0.2841678f;
-            }
+    if (feat[1] <= 0.1578431f) {
+        if (feat[11] <= 63.6500015f) {
+            return 0.0000000f;
         } else {
-            if (feat[11] <= 127.9499969f) {
-                if (feat[5] <= 0.3256164f) {
-                    return 0.7485741f;
-                } else {
-                    return 1.0000000f;
-                }
-            } else {
-                if (feat[1] <= 0.1387239f) {
-                    return 0.3316488f;
-                } else {
-                    return 0.0000000f;
-                }
-            }
+            return 0.7156463f;
         }
     } else {
-        if (feat[12] <= 4.0842075f) {
-            if (feat[11] <= 27.8499985f) {
-                if (feat[12] <= 0.6688269f) {
-                    return 0.1656151f;
-                } else {
-                    if (feat[14] <= 22.7500000f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.7485741f;
-                    }
-                }
+        if (feat[11] <= 27.8499985f) {
+            if (feat[0] <= 0.0422547f) {
+                return 0.1523754f;
             } else {
-                if (feat[1] <= 0.7923369f) {
-                    if (feat[10] <= 11.2430029f) {
-                        return 0.4623984f;
-                    } else {
-                        return 0.8943124f;
-                    }
+                if (feat[4] <= 0.0200058f) {
+                    return 0.3861968f;
                 } else {
-                    if (feat[14] <= 22.0000000f) {
-                        return 0.4267136f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.9832857f;
                 }
             }
         } else {
-            if (feat[2] <= 0.0604762f) {
-                if (feat[10] <= 53.1136284f) {
-                    if (feat[3] <= 0.1326531f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.2349964f;
-                    }
+            if (feat[6] <= 0.2296728f) {
+                if (feat[8] <= 0.2371603f) {
+                    return 0.2970558f;
                 } else {
-                    if (feat[3] <= 0.1530612f) {
-                        return 0.2339312f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.7532939f;
                 }
             } else {
-                if (feat[7] <= 0.5154392f) {
-                    if (feat[3] <= 0.1326531f) {
-                        return 0.7764631f;
-                    } else {
-                        return 0.3316488f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
+                return 0.0000000f;
             }
         }
     }
 }
 
 static inline float gait_rf_tree_2(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[6] <= 0.0368454f) {
-        if (feat[14] <= 8.3500004f) {
+    if (feat[6] <= 0.0369491f) {
+        if (feat[14] <= 7.8999996f) {
             return 0.0000000f;
         } else {
-            if (feat[10] <= 43.4651413f) {
-                if (feat[15] <= 2.7049742f) {
-                    if (feat[13] <= 2.7953706f) {
-                        return 0.2399922f;
-                    } else {
-                        return 0.0000000f;
-                    }
+            if (feat[10] <= 7.9851794f) {
+                if (feat[15] <= 3.1050954f) {
+                    return 0.0000000f;
                 } else {
-                    if (feat[12] <= 3.9385939f) {
-                        return 0.8741675f;
-                    } else {
-                        return 0.1774608f;
-                    }
+                    return 0.2955056f;
                 }
             } else {
-                if (feat[7] <= 0.2204892f) {
-                    return 0.5981770f;
+                if (feat[13] <= 2.4501801f) {
+                    return 0.6536868f;
                 } else {
-                    if (feat[3] <= 0.1734694f) {
-                        return 0.2984085f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.2109858f;
                 }
             }
         }
     } else {
-        if (feat[14] <= 23.3499985f) {
-            if (feat[6] <= 0.1538787f) {
-                if (feat[12] <= 3.9438231f) {
-                    if (feat[1] <= 0.1886595f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.9881118f;
-                    }
+        if (feat[12] <= 6.4846001f) {
+            if (feat[7] <= 0.5546625f) {
+                if (feat[4] <= 0.0196487f) {
+                    return 0.3861968f;
                 } else {
-                    return 0.6232194f;
+                    return 0.9133364f;
                 }
             } else {
-                if (feat[4] <= 0.0539555f) {
-                    return 0.2209131f;
-                } else {
-                    if (feat[8] <= 0.4752540f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.5981770f;
-                    }
-                }
+                return 0.0000000f;
             }
         } else {
-            if (feat[10] <= 20.6443939f) {
-                if (feat[1] <= 0.4896766f) {
-                    if (feat[14] <= 28.6499996f) {
-                        return 0.4981025f;
-                    } else {
-                        return 0.1241722f;
-                    }
+            if (feat[14] <= 52.5999985f) {
+                if (feat[6] <= 0.0538177f) {
+                    return 0.0328914f;
                 } else {
-                    return 0.0000000f;
+                    return 0.2393085f;
                 }
             } else {
-                if (feat[6] <= 0.0464440f) {
-                    if (feat[10] <= 51.4802551f) {
-                        return 0.5536807f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    if (feat[2] <= 0.1302277f) {
-                        return 0.6167642f;
-                    } else {
-                        return 0.0551586f;
-                    }
-                }
+                return 1.0000000f;
             }
         }
     }
 }
 
 static inline float gait_rf_tree_3(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[2] <= 0.0265685f) {
-        if (feat[0] <= 0.0275319f) {
+    if (feat[2] <= 0.0359667f) {
+        if (feat[14] <= 8.0000000f) {
             return 0.0000000f;
         } else {
-            if (feat[2] <= 0.0252127f) {
-                return 0.2984085f;
+            if (feat[7] <= 0.1619168f) {
+                if (feat[4] <= 0.0149134f) {
+                    return 0.1359173f;
+                } else {
+                    return 0.9096412f;
+                }
             } else {
-                return 0.0000000f;
+                if (feat[14] <= 19.2500000f) {
+                    return 0.5572034f;
+                } else {
+                    return 0.0415876f;
+                }
             }
         }
     } else {
-        if (feat[7] <= 0.3275782f) {
-            if (feat[14] <= 24.0500011f) {
-                if (feat[1] <= 0.1859035f) {
-                    if (feat[14] <= 17.5999985f) {
-                        return 0.6649778f;
-                    } else {
-                        return 0.0763859f;
-                    }
+        if (feat[7] <= 0.3264256f) {
+            if (feat[14] <= 24.5999985f) {
+                if (feat[4] <= 0.0472859f) {
+                    return 0.9577180f;
                 } else {
-                    if (feat[4] <= 0.0491113f) {
-                        return 0.9632152f;
-                    } else {
-                        return 0.4425711f;
-                    }
+                    return 0.4562012f;
                 }
             } else {
-                if (feat[5] <= 0.3642793f) {
-                    if (feat[9] <= 55.8140030f) {
-                        return 0.0230840f;
-                    } else {
-                        return 0.1656151f;
-                    }
+                if (feat[5] <= 0.3745631f) {
+                    return 0.1933468f;
                 } else {
-                    if (feat[9] <= 23.1200008f) {
-                        return 0.1602662f;
-                    } else {
-                        return 0.7257646f;
-                    }
+                    return 0.6658228f;
                 }
             }
         } else {
-            if (feat[2] <= 0.0636182f) {
-                if (feat[0] <= 0.0761347f) {
-                    return 0.0000000f;
+            if (feat[2] <= 0.0779730f) {
+                if (feat[6] <= 0.0538389f) {
+                    return 0.0411345f;
                 } else {
-                    return 0.1987883f;
+                    return 0.2644545f;
                 }
             } else {
-                if (feat[0] <= 0.2445663f) {
-                    if (feat[3] <= 0.1734694f) {
-                        return 0.8094380f;
-                    } else {
-                        return 0.2485795f;
-                    }
+                if (feat[6] <= 0.2302797f) {
+                    return 0.7998874f;
                 } else {
                     return 0.0000000f;
                 }
@@ -563,131 +431,75 @@ static inline float gait_rf_tree_3(const float feat[GAIT_NUM_FEATURES]) {
 }
 
 static inline float gait_rf_tree_4(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[13] <= 0.7195336f) {
+    if (feat[13] <= 0.7010955f) {
         return 0.0000000f;
     } else {
-        if (feat[14] <= 26.0000000f) {
-            if (feat[4] <= 0.0140634f) {
-                if (feat[14] <= 18.1499996f) {
-                    return 0.0000000f;
+        if (feat[14] <= 26.2500000f) {
+            if (feat[4] <= 0.0188448f) {
+                if (feat[8] <= 0.2148340f) {
+                    return 0.4562012f;
                 } else {
-                    if (feat[10] <= 10.7120037f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.7485741f;
-                    }
+                    return 0.1359173f;
                 }
             } else {
-                if (feat[1] <= 0.2028545f) {
-                    if (feat[9] <= 10.0799999f) {
-                        return 0.1295763f;
-                    } else {
-                        return 0.8083507f;
-                    }
+                if (feat[1] <= 1.1078442f) {
+                    return 0.9576052f;
                 } else {
-                    if (feat[12] <= 4.5166187f) {
-                        return 0.9550745f;
-                    } else {
-                        return 0.2485795f;
-                    }
+                    return 0.0000000f;
                 }
             }
         } else {
-            if (feat[8] <= 0.1986485f) {
-                if (feat[10] <= 57.4983292f) {
-                    if (feat[10] <= 41.8072510f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.2734893f;
-                    }
+            if (feat[12] <= 10.9098291f) {
+                if (feat[12] <= 7.5586591f) {
+                    return 0.2774822f;
                 } else {
-                    if (feat[4] <= 0.0217089f) {
-                        return 0.1987883f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.0664925f;
                 }
             } else {
-                if (feat[9] <= 28.5680008f) {
-                    if (feat[5] <= 0.5738783f) {
-                        return 0.0220579f;
-                    } else {
-                        return 0.2281688f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1734694f) {
-                        return 0.8410934f;
-                    } else {
-                        return 0.3944120f;
-                    }
-                }
+                return 1.0000000f;
             }
         }
     }
 }
 
 static inline float gait_rf_tree_5(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[2] <= 0.0288519f) {
-        if (feat[10] <= 14.7095432f) {
+    if (feat[2] <= 0.0315099f) {
+        if (feat[10] <= 8.9524136f) {
             return 0.0000000f;
         } else {
-            if (feat[0] <= 0.0297559f) {
-                return 0.7485741f;
-            } else {
-                if (feat[14] <= 29.3999996f) {
-                    return 0.4981025f;
+            if (feat[0] <= 0.0382253f) {
+                if (feat[14] <= 21.8999996f) {
+                    return 1.0000000f;
                 } else {
-                    return 0.0000000f;
+                    return 0.2740535f;
                 }
+            } else {
+                return 0.1117722f;
             }
         }
     } else {
-        if (feat[14] <= 24.1499996f) {
-            if (feat[8] <= 0.4945055f) {
-                if (feat[1] <= 0.2028545f) {
-                    if (feat[13] <= 2.4906068f) {
-                        return 0.8838384f;
-                    } else {
-                        return 0.2485795f;
-                    }
+        if (feat[14] <= 27.3999996f) {
+            if (feat[8] <= 0.4892510f) {
+                if (feat[1] <= 0.2045576f) {
+                    return 0.4402410f;
                 } else {
-                    if (feat[2] <= 0.1188354f) {
-                        return 0.9912132f;
-                    } else {
-                        return 0.8468442f;
-                    }
+                    return 0.9578426f;
                 }
             } else {
                 return 0.0000000f;
             }
         } else {
-            if (feat[8] <= 0.1907810f) {
-                if (feat[12] <= 6.7012057f) {
-                    if (feat[11] <= 119.0999985f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.4192035f;
-                    }
+            if (feat[15] <= 2.9774652f) {
+                if (feat[2] <= 0.0630870f) {
+                    return 0.0250381f;
                 } else {
-                    if (feat[5] <= 0.2813466f) {
-                        return 0.1656151f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.1817135f;
                 }
             } else {
-                if (feat[9] <= 28.2859993f) {
-                    if (feat[14] <= 28.0499992f) {
-                        return 0.4505013f;
-                    } else {
-                        return 0.1268167f;
-                    }
+                if (feat[0] <= 0.1611796f) {
+                    return 0.4882104f;
                 } else {
-                    if (feat[3] <= 0.1326531f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.5761292f;
-                    }
+                    return 0.0000000f;
                 }
             }
         }
@@ -695,171 +507,87 @@ static inline float gait_rf_tree_5(const float feat[GAIT_NUM_FEATURES]) {
 }
 
 static inline float gait_rf_tree_6(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.1875767f) {
-        if (feat[10] <= 12.2520466f) {
-            if (feat[2] <= 0.0282282f) {
+    if (feat[1] <= 0.2033441f) {
+        if (feat[10] <= 19.9948730f) {
+            if (feat[2] <= 0.0282242f) {
                 return 0.0000000f;
             } else {
-                if (feat[4] <= 0.0175048f) {
+                if (feat[4] <= 0.0166970f) {
                     return 0.0000000f;
                 } else {
-                    return 0.1656151f;
+                    return 0.1523754f;
                 }
             }
         } else {
-            if (feat[15] <= 2.5120988f) {
-                if (feat[9] <= 59.6989975f) {
+            if (feat[5] <= 0.4772241f) {
+                if (feat[9] <= 73.6639938f) {
                     return 1.0000000f;
                 } else {
-                    return 0.5695688f;
+                    return 0.0000000f;
                 }
             } else {
-                if (feat[4] <= 0.0181072f) {
-                    if (feat[10] <= 38.5346031f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.2485795f;
-                    }
-                } else {
-                    if (feat[12] <= 6.0397711f) {
-                        return 0.1656151f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
+                return 1.0000000f;
             }
         }
     } else {
-        if (feat[9] <= 12.3010006f) {
-            if (feat[14] <= 28.6499996f) {
-                if (feat[7] <= 0.1268885f) {
-                    return 0.3316488f;
+        if (feat[2] <= 0.2124742f) {
+            if (feat[10] <= 48.8214989f) {
+                if (feat[14] <= 33.8999977f) {
+                    return 0.9437042f;
                 } else {
-                    if (feat[14] <= 27.3999996f) {
-                        return 0.9902809f;
-                    } else {
-                        return 0.6649778f;
-                    }
+                    return 0.2644545f;
                 }
             } else {
-                return 0.0000000f;
+                if (feat[3] <= 0.1734694f) {
+                    return 0.5791858f;
+                } else {
+                    return 0.0151141f;
+                }
             }
         } else {
-            if (feat[3] <= 0.1734694f) {
-                if (feat[12] <= 5.8729277f) {
-                    if (feat[4] <= 0.0639582f) {
-                        return 0.8551776f;
-                    } else {
-                        return 0.1419303f;
-                    }
-                } else {
-                    if (feat[14] <= 52.5999985f) {
-                        return 0.1461093f;
-                    } else {
-                        return 0.9160850f;
-                    }
-                }
-            } else {
-                if (feat[10] <= 38.1309433f) {
-                    if (feat[14] <= 27.5499992f) {
-                        return 0.6308873f;
-                    } else {
-                        return 0.0291959f;
-                    }
-                } else {
-                    if (feat[11] <= 239.7500000f) {
-                        return 0.0975441f;
-                    } else {
-                        return 1.0000000f;
-                    }
-                }
-            }
+            return 0.0000000f;
         }
     }
 }
 
 static inline float gait_rf_tree_7(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[0] <= 0.0441685f) {
-        if (feat[7] <= 0.1334897f) {
-            return 0.0000000f;
-        } else {
-            if (feat[8] <= 0.2027594f) {
-                if (feat[14] <= 20.9500008f) {
-                    return 0.4981025f;
-                } else {
-                    if (feat[6] <= 0.0248509f) {
-                        return 0.0242103f;
-                    } else {
-                        return 0.2294246f;
-                    }
-                }
+    if (feat[0] <= 0.0371729f) {
+        if (feat[1] <= 0.1431217f) {
+            if (feat[10] <= 8.1681623f) {
+                return 0.0000000f;
             } else {
-                if (feat[2] <= 0.0311420f) {
-                    if (feat[0] <= 0.0370071f) {
-                        return 0.2984085f;
-                    } else {
-                        return 1.0000000f;
-                    }
-                } else {
-                    return 0.1806918f;
-                }
+                return 0.1359173f;
             }
+        } else {
+            return 0.2740535f;
         }
     } else {
-        if (feat[8] <= 0.2376855f) {
-            if (feat[8] <= 0.2070027f) {
-                if (feat[9] <= 98.9179993f) {
-                    if (feat[12] <= 6.6101952f) {
-                        return 0.1324587f;
-                    } else {
-                        return 0.0000000f;
-                    }
+        if (feat[14] <= 26.2500000f) {
+            if (feat[0] <= 0.0458327f) {
+                if (feat[15] <= 2.6991172f) {
+                    return 0.1226679f;
                 } else {
-                    return 0.5695688f;
+                    return 0.6877101f;
                 }
             } else {
-                if (feat[6] <= 0.0314404f) {
-                    if (feat[15] <= 2.8327422f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.1987883f;
-                    }
+                if (feat[0] <= 0.1960787f) {
+                    return 0.9745252f;
                 } else {
-                    if (feat[1] <= 0.4083340f) {
-                        return 0.6053310f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.4855385f;
                 }
             }
         } else {
-            if (feat[14] <= 24.0500011f) {
-                if (feat[0] <= 0.1764646f) {
-                    if (feat[4] <= 0.0187414f) {
-                        return 0.7987828f;
-                    } else {
-                        return 0.9847348f;
-                    }
+            if (feat[6] <= 0.0476601f) {
+                if (feat[7] <= 0.2487564f) {
+                    return 0.6536868f;
                 } else {
-                    if (feat[15] <= 2.7913127f) {
-                        return 0.9084617f;
-                    } else {
-                        return 0.0827554f;
-                    }
+                    return 0.0533396f;
                 }
             } else {
-                if (feat[11] <= 113.9499969f) {
-                    if (feat[8] <= 0.3762717f) {
-                        return 0.3512097f;
-                    } else {
-                        return 0.0165427f;
-                    }
+                if (feat[8] <= 0.3806358f) {
+                    return 0.6007309f;
                 } else {
-                    if (feat[4] <= 0.0698349f) {
-                        return 0.8322765f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.0978641f;
                 }
             }
         }
@@ -867,623 +595,183 @@ static inline float gait_rf_tree_7(const float feat[GAIT_NUM_FEATURES]) {
 }
 
 static inline float gait_rf_tree_8(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.2033594f) {
-        if (feat[11] <= 30.2000008f) {
+    if (feat[1] <= 0.2070780f) {
+        if (feat[11] <= 34.5499992f) {
             if (feat[1] <= 0.1544465f) {
                 return 0.0000000f;
             } else {
-                if (feat[9] <= 8.3600006f) {
-                    if (feat[6] <= 0.0348344f) {
-                        return 0.5981770f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                if (feat[1] <= 0.1837687f) {
+                    return 0.1359173f;
                 } else {
                     return 0.0000000f;
                 }
             }
         } else {
-            if (feat[13] <= 2.5325484f) {
-                if (feat[12] <= 2.4711123f) {
-                    return 0.4981025f;
+            if (feat[7] <= 0.2461618f) {
+                if (feat[5] <= 0.3488271f) {
+                    return 0.6536868f;
                 } else {
-                    if (feat[8] <= 0.2278441f) {
-                        return 0.4981025f;
-                    } else {
-                        return 1.0000000f;
-                    }
-                }
-            } else {
-                if (feat[8] <= 0.1577975f) {
-                    if (feat[15] <= 2.3918190f) {
-                        return 0.2485795f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    if (feat[2] <= 0.0302542f) {
-                        return 0.6649778f;
-                    } else {
-                        return 0.1987883f;
-                    }
-                }
-            }
-        }
-    } else {
-        if (feat[10] <= 16.2064571f) {
-            if (feat[11] <= 32.2999992f) {
-                if (feat[10] <= 10.9963551f) {
-                    if (feat[7] <= 0.1323638f) {
-                        return 0.7485741f;
-                    } else {
-                        return 0.9958874f;
-                    }
-                } else {
-                    if (feat[13] <= 3.8195131f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.4596527f;
-                    }
-                }
-            } else {
-                if (feat[7] <= 0.2898424f) {
-                    if (feat[8] <= 0.3680846f) {
-                        return 0.9267592f;
-                    } else {
-                        return 0.1656151f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1326531f) {
-                        return 0.5481207f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            }
-        } else {
-            if (feat[7] <= 0.5510828f) {
-                if (feat[14] <= 26.2500000f) {
-                    if (feat[10] <= 16.7973633f) {
-                        return 0.3732227f;
-                    } else {
-                        return 0.8834312f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1326531f) {
-                        return 0.7427384f;
-                    } else {
-                        return 0.2046442f;
-                    }
+                    return 1.0000000f;
                 }
             } else {
                 return 0.0000000f;
+            }
+        }
+    } else {
+        if (feat[12] <= 4.1071301f) {
+            if (feat[8] <= 0.4859088f) {
+                if (feat[13] <= 5.6296663f) {
+                    return 0.9806975f;
+                } else {
+                    return 0.0000000f;
+                }
+            } else {
+                return 0.0000000f;
+            }
+        } else {
+            if (feat[14] <= 49.8499985f) {
+                if (feat[14] <= 26.2000008f) {
+                    return 1.0000000f;
+                } else {
+                    return 0.2136474f;
+                }
+            } else {
+                return 1.0000000f;
             }
         }
     }
 }
 
 static inline float gait_rf_tree_9(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[6] <= 0.0358829f) {
-        if (feat[15] <= 2.7284026f) {
-            if (feat[10] <= 7.0114622f) {
+    if (feat[4] <= 0.0158951f) {
+        if (feat[9] <= 9.5849991f) {
+            if (feat[5] <= 0.7861869f) {
                 return 0.0000000f;
             } else {
-                if (feat[10] <= 55.0152206f) {
-                    if (feat[14] <= 19.2999992f) {
-                        return 0.8170500f;
-                    } else {
-                        return 0.1135196f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
+                return 0.0949116f;
             }
         } else {
-            if (feat[14] <= 28.7000008f) {
-                if (feat[4] <= 0.0156682f) {
-                    if (feat[6] <= 0.0248458f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.5981770f;
-                    }
-                } else {
-                    if (feat[13] <= 1.6591223f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.6382494f;
-                    }
-                }
-            } else {
-                if (feat[10] <= 43.6676865f) {
-                    return 0.0763859f;
-                } else {
-                    return 0.0000000f;
-                }
-            }
+            return 0.3861968f;
         }
     } else {
-        if (feat[14] <= 24.1499996f) {
-            if (feat[8] <= 0.5000696f) {
-                if (feat[4] <= 0.0166137f) {
-                    if (feat[10] <= 6.2850194f) {
-                        return 0.4981025f;
-                    } else {
-                        return 0.1656151f;
-                    }
+        if (feat[10] <= 53.1697617f) {
+            if (feat[14] <= 24.2999992f) {
+                if (feat[7] <= 0.4683130f) {
+                    return 0.9547055f;
                 } else {
-                    if (feat[12] <= 4.0531960f) {
-                        return 0.9918963f;
-                    } else {
-                        return 0.4981025f;
-                    }
+                    return 0.3206014f;
                 }
             } else {
-                return 0.0000000f;
+                if (feat[9] <= 17.6469994f) {
+                    return 0.0430090f;
+                } else {
+                    return 0.4830029f;
+                }
             }
         } else {
-            if (feat[9] <= 100.9520111f) {
-                if (feat[4] <= 0.0578405f) {
-                    if (feat[9] <= 66.0189972f) {
-                        return 0.4535637f;
-                    } else {
-                        return 0.1211408f;
-                    }
+            if (feat[6] <= 0.0592095f) {
+                if (feat[12] <= 6.6570091f) {
+                    return 0.3100684f;
                 } else {
-                    if (feat[1] <= 0.6719964f) {
-                        return 0.1241722f;
-                    } else {
-                        return 0.0000000f;
-                    }
+                    return 0.0000000f;
                 }
             } else {
-                return 1.0000000f;
+                if (feat[10] <= 80.7009888f) {
+                    return 0.9041944f;
+                } else {
+                    return 0.0000000f;
+                }
             }
         }
     }
 }
 
 static inline float gait_rf_tree_10(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[2] <= 0.0224974f) {
-        return 0.0000000f;
-    } else {
-        if (feat[12] <= 5.0773520f) {
-            if (feat[4] <= 0.0639469f) {
-                if (feat[13] <= 5.5138721f) {
-                    if (feat[1] <= 0.2045576f) {
-                        return 0.4488258f;
-                    } else {
-                        return 0.9314759f;
-                    }
-                } else {
-                    if (feat[15] <= 3.6196451f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.3316488f;
-                    }
-                }
-            } else {
-                if (feat[13] <= 3.2125430f) {
-                    if (feat[15] <= 3.0537677f) {
-                        return 0.7987828f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            }
+    if (feat[2] <= 0.0359492f) {
+        if (feat[12] <= 1.7251647f) {
+            return 0.0000000f;
         } else {
-            if (feat[9] <= 100.9520111f) {
-                if (feat[0] <= 0.0686729f) {
-                    if (feat[7] <= 0.2451493f) {
-                        return 0.3981797f;
-                    } else {
-                        return 0.0336506f;
-                    }
+            if (feat[8] <= 0.2921548f) {
+                if (feat[13] <= 1.4990854f) {
+                    return 0.7587998f;
                 } else {
-                    if (feat[5] <= 0.3989508f) {
-                        return 0.1307141f;
-                    } else {
-                        return 0.4647780f;
-                    }
+                    return 0.1188074f;
                 }
             } else {
                 return 1.0000000f;
+            }
+        }
+    } else {
+        if (feat[13] <= 4.2067480f) {
+            if (feat[10] <= 38.6628113f) {
+                if (feat[1] <= 0.1892205f) {
+                    return 0.0000000f;
+                } else {
+                    return 0.9118952f;
+                }
+            } else {
+                if (feat[5] <= 0.5337981f) {
+                    return 0.2199987f;
+                } else {
+                    return 1.0000000f;
+                }
+            }
+        } else {
+            if (feat[12] <= 10.5729361f) {
+                if (feat[15] <= 3.1618013f) {
+                    return 0.0762264f;
+                } else {
+                    return 0.4499276f;
+                }
+            } else {
+                if (feat[7] <= 0.4853076f) {
+                    return 0.7156463f;
+                } else {
+                    return 1.0000000f;
+                }
             }
         }
     }
 }
 
 static inline float gait_rf_tree_11(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.2569410f) {
-        if (feat[11] <= 19.3500004f) {
-            if (feat[6] <= 0.0249053f) {
-                if (feat[2] <= 0.0264106f) {
-                    return 0.0000000f;
-                } else {
-                    if (feat[6] <= 0.0214673f) {
-                        return 0.1656151f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            } else {
-                if (feat[1] <= 0.2014937f) {
-                    return 0.0000000f;
-                } else {
-                    return 0.6649778f;
-                }
-            }
-        } else {
-            if (feat[11] <= 130.7500000f) {
-                if (feat[12] <= 5.5316491f) {
-                    if (feat[9] <= 22.5499992f) {
-                        return 0.5519699f;
-                    } else {
-                        return 1.0000000f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            } else {
-                if (feat[7] <= 0.2959675f) {
-                    if (feat[13] <= 3.3445601f) {
-                        return 0.0584047f;
-                    } else {
-                        return 0.6649778f;
-                    }
-                } else {
-                    if (feat[10] <= 47.9683647f) {
-                        return 0.1987883f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            }
-        }
-    } else {
-        if (feat[12] <= 3.9647896f) {
-            if (feat[2] <= 0.2176269f) {
-                if (feat[10] <= 13.3338928f) {
-                    if (feat[14] <= 27.3999996f) {
-                        return 0.9879097f;
-                    } else {
-                        return 0.2485795f;
-                    }
-                } else {
-                    if (feat[15] <= 4.0614386f) {
-                        return 0.8572828f;
-                    } else {
-                        return 0.5435720f;
-                    }
-                }
-            } else {
-                return 0.0000000f;
-            }
-        } else {
-            if (feat[8] <= 0.3660830f) {
-                if (feat[6] <= 0.0742290f) {
-                    if (feat[12] <= 5.7511940f) {
-                        return 0.6232194f;
-                    } else {
-                        return 0.2026543f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1530612f) {
-                        return 0.9496382f;
-                    } else {
-                        return 0.6649778f;
-                    }
-                }
-            } else {
-                if (feat[5] <= 0.8372610f) {
-                    return 0.0000000f;
-                } else {
-                    if (feat[12] <= 4.7964640f) {
-                        return 0.8322765f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            }
-        }
-    }
-}
-
-static inline float gait_rf_tree_12(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[2] <= 0.0357952f) {
-        if (feat[9] <= 5.0879998f) {
-            if (feat[2] <= 0.0283891f) {
-                return 0.0000000f;
-            } else {
-                return 0.2485795f;
-            }
-        } else {
-            if (feat[12] <= 4.5731602f) {
-                if (feat[11] <= 55.5500031f) {
-                    if (feat[6] <= 0.0212748f) {
-                        return 0.1354722f;
-                    } else {
-                        return 0.5481207f;
-                    }
-                } else {
-                    return 1.0000000f;
-                }
-            } else {
-                if (feat[1] <= 0.1509355f) {
-                    if (feat[9] <= 67.8589935f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.2841678f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            }
-        }
-    } else {
-        if (feat[14] <= 26.2500000f) {
-            if (feat[6] <= 0.2357206f) {
-                if (feat[10] <= 14.1358547f) {
-                    if (feat[4] <= 0.0167340f) {
-                        return 0.2841678f;
-                    } else {
-                        return 0.9939119f;
-                    }
-                } else {
-                    if (feat[8] <= 0.2599435f) {
-                        return 0.6801693f;
-                    } else {
-                        return 0.9401685f;
-                    }
-                }
-            } else {
-                return 0.0000000f;
-            }
-        } else {
-            if (feat[0] <= 0.0675220f) {
-                if (feat[10] <= 50.9292450f) {
-                    if (feat[2] <= 0.0490503f) {
-                        return 0.3618818f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    if (feat[1] <= 0.2127390f) {
-                        return 0.1987883f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            } else {
-                if (feat[1] <= 0.7502803f) {
-                    if (feat[5] <= 0.3547327f) {
-                        return 0.0684797f;
-                    } else {
-                        return 0.6108098f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            }
-        }
-    }
-}
-
-static inline float gait_rf_tree_13(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.1875767f) {
-        if (feat[10] <= 9.0032043f) {
+    if (feat[1] <= 0.2183443f) {
+        if (feat[11] <= 34.5499992f) {
             return 0.0000000f;
         } else {
-            if (feat[8] <= 0.1735064f) {
-                if (feat[15] <= 2.5120988f) {
-                    if (feat[8] <= 0.1370871f) {
-                        return 0.1419303f;
-                    } else {
-                        return 0.5981770f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1938775f) {
-                        return 0.1656151f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            } else {
-                if (feat[2] <= 0.0300949f) {
-                    return 1.0000000f;
-                } else {
-                    return 0.1419303f;
-                }
-            }
-        }
-    } else {
-        if (feat[11] <= 47.5999985f) {
-            if (feat[12] <= 4.7381334f) {
-                if (feat[14] <= 28.6499996f) {
-                    if (feat[10] <= 14.6455231f) {
-                        return 0.9775499f;
-                    } else {
-                        return 0.6068863f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            } else {
-                return 0.0827554f;
-            }
-        } else {
-            if (feat[12] <= 6.2730427f) {
-                if (feat[4] <= 0.0769731f) {
-                    if (feat[15] <= 6.2780809f) {
-                        return 0.7629613f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    return 0.0000000f;
-                }
-            } else {
-                if (feat[9] <= 102.9500122f) {
-                    if (feat[0] <= 0.1003867f) {
-                        return 0.0640595f;
-                    } else {
-                        return 0.3775250f;
-                    }
-                } else {
-                    return 1.0000000f;
-                }
-            }
-        }
-    }
-}
-
-static inline float gait_rf_tree_14(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[0] <= 0.0443210f) {
-        if (feat[0] <= 0.0348153f) {
-            if (feat[12] <= 1.7653770f) {
-                return 0.0000000f;
-            } else {
-                if (feat[14] <= 19.2500000f) {
-                    return 0.5695688f;
-                } else {
-                    return 0.0000000f;
-                }
-            }
-        } else {
-            if (feat[8] <= 0.1721291f) {
-                if (feat[3] <= 0.1734694f) {
-                    return 0.3981797f;
-                } else {
-                    return 0.0000000f;
-                }
-            } else {
-                if (feat[3] <= 0.1734694f) {
-                    if (feat[1] <= 0.1803389f) {
-                        return 0.4148230f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    if (feat[9] <= 7.9679995f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.6649778f;
-                    }
-                }
-            }
-        }
-    } else {
-        if (feat[1] <= 0.9256806f) {
-            if (feat[8] <= 0.2365082f) {
-                if (feat[8] <= 0.1907929f) {
-                    if (feat[0] <= 0.0522922f) {
-                        return 0.1528607f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                } else {
-                    if (feat[3] <= 0.1326531f) {
-                        return 0.9328595f;
-                    } else {
-                        return 0.3589074f;
-                    }
-                }
-            } else {
-                if (feat[14] <= 24.0500011f) {
-                    if (feat[1] <= 0.1887574f) {
-                        return 0.0000000f;
-                    } else {
-                        return 0.9812126f;
-                    }
-                } else {
-                    if (feat[10] <= 19.9982605f) {
-                        return 0.2161027f;
-                    } else {
-                        return 0.7127342f;
-                    }
-                }
-            }
-        } else {
-            return 0.0000000f;
-        }
-    }
-}
-
-static inline float gait_rf_tree_15(const float feat[GAIT_NUM_FEATURES]) {
-    if (feat[1] <= 0.1907178f) {
-        if (feat[11] <= 30.2000008f) {
-            if (feat[12] <= 2.9595928f) {
-                return 0.0000000f;
-            } else {
-                if (feat[3] <= 0.2142857f) {
-                    return 0.0000000f;
-                } else {
-                    return 0.1419303f;
-                }
-            }
-        } else {
-            if (feat[11] <= 126.3000031f) {
-                if (feat[10] <= 19.9948730f) {
-                    return 0.3316488f;
-                } else {
-                    if (feat[14] <= 23.9499989f) {
-                        return 1.0000000f;
-                    } else {
-                        return 0.5981770f;
-                    }
-                }
-            } else {
-                if (feat[13] <= 3.9512072f) {
-                    return 0.0000000f;
-                } else {
-                    if (feat[12] <= 7.6017876f) {
-                        return 0.8322765f;
-                    } else {
-                        return 0.0000000f;
-                    }
-                }
-            }
-        }
-    } else {
-        if (feat[8] <= 0.2371603f) {
-            if (feat[11] <= 239.7500000f) {
-                if (feat[12] <= 4.5447454f) {
-                    if (feat[11] <= 92.8000031f) {
-                        return 0.5981770f;
-                    } else {
-                        return 1.0000000f;
-                    }
-                } else {
-                    if (feat[14] <= 29.5999985f) {
-                        return 0.2841678f;
-                    } else {
-                        return 0.0860156f;
-                    }
-                }
-            } else {
+            if (feat[10] <= 45.8621292f) {
                 return 1.0000000f;
-            }
-        } else {
-            if (feat[2] <= 0.1990562f) {
-                if (feat[14] <= 27.9500008f) {
-                    if (feat[8] <= 0.4859799f) {
-                        return 0.9346025f;
-                    } else {
-                        return 0.2485795f;
-                    }
+            } else {
+                if (feat[5] <= 0.4580509f) {
+                    return 0.0000000f;
                 } else {
-                    if (feat[9] <= 23.8379974f) {
-                        return 0.1753702f;
-                    } else {
-                        return 0.7605251f;
-                    }
+                    return 0.3861968f;
+                }
+            }
+        }
+    } else {
+        if (feat[12] <= 5.1151919f) {
+            if (feat[8] <= 0.4855930f) {
+                if (feat[5] <= 0.9239544f) {
+                    return 0.9451455f;
+                } else {
+                    return 0.1733685f;
                 }
             } else {
-                if (feat[4] <= 0.0610811f) {
-                    return 0.2841678f;
+                return 0.0000000f;
+            }
+        } else {
+            if (feat[3] <= 0.1326531f) {
+                if (feat[5] <= 0.8533221f) {
+                    return 0.8785766f;
                 } else {
                     return 0.0000000f;
+                }
+            } else {
+                if (feat[9] <= 97.1539917f) {
+                    return 0.1248151f;
+                } else {
+                    return 0.7905812f;
                 }
             }
         }
@@ -1504,11 +792,7 @@ static inline float gait_predict_proba(const float feat[GAIT_NUM_FEATURES]) {
     prob_sum += gait_rf_tree_9(feat);
     prob_sum += gait_rf_tree_10(feat);
     prob_sum += gait_rf_tree_11(feat);
-    prob_sum += gait_rf_tree_12(feat);
-    prob_sum += gait_rf_tree_13(feat);
-    prob_sum += gait_rf_tree_14(feat);
-    prob_sum += gait_rf_tree_15(feat);
-    return prob_sum / 16.0f;
+    return prob_sum / 12.0f;
 }
 
 
@@ -1543,13 +827,13 @@ static inline uint8_t gait_infer_window_50hz(
 }
 
 /* ==================== Streaming 50Hz Motion Gate + Anti-Shake Step Counter ==================== */
-#define GAIT_TRACKER_STRIDE           10U      /* 10 frames @ 50Hz = 0.2s inference update */
-#define GAIT_TRACKER_VOTE_K           3U       /* 3-window majority vote anti-jitter (0.6s) */
-#define GAIT_TRACKER_DEFAULT_THR      0.70f    /* Balanced anti-drift + slow_walk retention */
-#define GAIT_PEAK_MIN_HEIGHT_G        1.10f    /* Foot-strike peak minimum |a| (g) */
-#define GAIT_PEAK_MIN_SPAN_G          0.12f    /* Peak-to-valley prominence minimum (g) */
-#define GAIT_MIN_STEP_INTERVAL_MS     320U     /* Physiological min interval between steps (ms) */
-#define GAIT_STARTUP_RECOVER_MS       650U     /* Recover 1st step when gate flips 0 -> 1 */
+#define GAIT_TRACKER_STRIDE           10U                      /* 10 frames @ 50Hz = 0.2s inference update */
+#define GAIT_TRACKER_VOTE_K           3U                       /* majority vote anti-jitter window */
+#define GAIT_TRACKER_DEFAULT_THR      GAIT_DEFAULT_THRESHOLD   /* Unified with validation-selected threshold */
+#define GAIT_PEAK_MIN_HEIGHT_G        1.1000f                  /* Foot-strike peak minimum |a| (g) */
+#define GAIT_PEAK_MIN_SPAN_G          0.1200f                  /* Peak-to-valley prominence minimum (g) */
+#define GAIT_MIN_STEP_INTERVAL_MS     320U                     /* Physiological min interval between steps (ms) */
+#define GAIT_STARTUP_RECOVER_MS       650U                     /* Recover 1st step when gate flips 0 -> 1 */
 
 typedef struct {
     float ax[GAIT_WIN_SIZE];
@@ -1573,15 +857,17 @@ typedef struct {
     float sm_prev2;
     float sm_prev1;
     float valley_min;
-    uint32_t last_step_ms;
     uint8_t has_last_step;
     uint32_t pending_peak_ms;
+    float pending_peak_span_g;
     uint8_t has_pending_peak;
 
     /* Public outputs ready to serialize into UDP JSON */
-    uint8_t mv;             /* 1 = FORWARD walking, 0 = STATIC (stop / shake / turn) */
-    float mvp;              /* Latest P(FORWARD) probability in [0.0, 1.0] */
-    uint32_t total_steps;   /* Cumulative anti-shake forward step counter */
+    uint8_t mv;                 /* 1 = FORWARD walking, 0 = STATIC (stop / shake / turn) */
+    float mvp;                  /* Latest P(FORWARD) probability in [0.0, 1.0] */
+    uint32_t total_steps;       /* Cumulative anti-shake forward step counter */
+    uint32_t last_step_ms;      /* Valid foot-strike timestamp (boot ms, 0 if none yet) */
+    float last_step_span_g;     /* Latest valid step peak-to-valley |a| span (g, for Weinberg) */
 } GaitStepTracker;
 
 static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {
@@ -1603,17 +889,19 @@ static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {
     tr->sm_prev2 = 1.0f;
     tr->sm_prev1 = 1.0f;
     tr->valley_min = 1.0f;
-    tr->last_step_ms = 0U;
     tr->has_last_step = 0U;
     tr->pending_peak_ms = 0U;
+    tr->pending_peak_span_g = 0.0f;
     tr->has_pending_peak = 0U;
 
     tr->mv = 0U;
     tr->mvp = 0.0f;
     tr->total_steps = 0U;
+    tr->last_step_ms = 0U;
+    tr->last_step_span_g = 0.0f;
 }
 
-/* Call on IMU timeout (has_imu==0): freezes mv/mvp cleanly while PRESERVING total_steps */
+/* Call on IMU timeout (has_imu==0): freezes mv/mvp cleanly while PRESERVING total_steps & last_step_* */
 static inline void gait_tracker_on_timeout(GaitStepTracker *tr) {
     if (!tr) return;
     tr->count = 0U;
@@ -1621,18 +909,23 @@ static inline void gait_tracker_on_timeout(GaitStepTracker *tr) {
     tr->vote_cnt = 0U;
     tr->a_hist_cnt = 0U;
     tr->has_pending_peak = 0U;
+    tr->pending_peak_span_g = 0.0f;
     tr->mv = 0U;
     tr->mvp = 0.0f;
 }
 
-/* Push one 50Hz JY61P sample; updates tr->mv, tr->mvp, and tr->total_steps in place (<0.5ms). */
-static inline void gait_tracker_push_50hz(
+/**
+ * @brief Push one 50Hz JY61P sample; updates mv, mvp, total_steps, last_step_ms, last_step_span_g.
+ * @return 1 if an inference window ran on this call (for exact hi_get_us() profiling), 0 otherwise.
+ */
+static inline uint8_t gait_tracker_push_50hz(
     GaitStepTracker *tr,
     float ax, float ay, float az,
     float gz, float roll, float pitch,
     uint32_t now_ms
 ) {
-    if (!tr) return;
+    if (!tr) return 0U;
+    uint8_t did_infer = 0U;
 
     /* 1. Push sample into 50-frame circular buffer */
     tr->ax[tr->head] = ax;
@@ -1648,6 +941,7 @@ static inline void gait_tracker_push_50hz(
     /* 2. Run TinyML inference every 10 frames (0.2s) once 50 frames are full */
     if (tr->count >= GAIT_WIN_SIZE && tr->since_infer >= GAIT_TRACKER_STRIDE) {
         tr->since_infer = 0U;
+        did_infer = 1U;
         float w_ax[GAIT_WIN_SIZE], w_ay[GAIT_WIN_SIZE], w_az[GAIT_WIN_SIZE];
         float w_gz[GAIT_WIN_SIZE], w_r[GAIT_WIN_SIZE], w_p[GAIT_WIN_SIZE];
         for (uint16_t i = 0; i < GAIT_WIN_SIZE; ++i) {
@@ -1668,17 +962,19 @@ static inline void gait_tracker_push_50hz(
         uint8_t prev_mv = tr->mv;
         tr->mv = (uint8_t)((ones * 2U >= tr->vote_cnt) ? 1U : 0U);
 
-        /* Startup 1st-step recovery when gate opens 0 -> 1 within 0.65s */
+        /* Startup 1st-step recovery when gate opens 0 -> 1 within GAIT_STARTUP_RECOVER_MS */
         if (prev_mv == 0U && tr->mv == 1U && tr->has_pending_peak != 0U) {
             if ((now_ms - tr->pending_peak_ms) <= GAIT_STARTUP_RECOVER_MS) {
                 if (tr->has_last_step == 0U ||
                     (tr->pending_peak_ms - tr->last_step_ms) >= GAIT_MIN_STEP_INTERVAL_MS) {
                     tr->total_steps++;
                     tr->last_step_ms = tr->pending_peak_ms;
+                    tr->last_step_span_g = tr->pending_peak_span_g;
                     tr->has_last_step = 1U;
                 }
             }
             tr->has_pending_peak = 0U;
+            tr->pending_peak_span_g = 0.0f;
         }
     }
 
@@ -1690,7 +986,7 @@ static inline void gait_tracker_push_50hz(
         tr->sm_prev2 = amag;
         tr->sm_prev1 = amag;
         tr->valley_min = amag;
-        return;
+        return did_infer;
     }
     tr->a_hist[0] = tr->a_hist[1];
     tr->a_hist[1] = tr->a_hist[2];
@@ -1710,10 +1006,13 @@ static inline void gait_tracker_push_50hz(
                 if (tr->mv == 1U) {
                     tr->total_steps++;
                     tr->last_step_ms = peak_ms;
+                    tr->last_step_span_g = span;
                     tr->has_last_step = 1U;
                     tr->has_pending_peak = 0U;
+                    tr->pending_peak_span_g = 0.0f;
                 } else {
                     tr->pending_peak_ms = peak_ms;
+                    tr->pending_peak_span_g = span;
                     tr->has_pending_peak = 1U;
                 }
                 tr->valley_min = sm_cur;
@@ -1723,10 +1022,12 @@ static inline void gait_tracker_push_50hz(
 
     if (tr->has_pending_peak != 0U && (now_ms - tr->pending_peak_ms) > GAIT_STARTUP_RECOVER_MS) {
         tr->has_pending_peak = 0U;
+        tr->pending_peak_span_g = 0.0f;
     }
 
     tr->sm_prev2 = tr->sm_prev1;
     tr->sm_prev1 = sm_cur;
+    return did_infer;
 }
 
 #ifdef __cplusplus

@@ -62,7 +62,7 @@ extern void ms60_radar_get_diag(uint32_t *out_rx_bytes, uint32_t *out_ok_frames,
 #define CANE_CONFIG_JY61P_ONCE      0               /* 1=上电执行一次改 115200/100Hz 并写 Flash；已生效务必保持 0 */
 #define CANE_ALERT_SELFTEST_MS      150U            /* 开机蜂鸣器自检时长 (ms)：上电“滴”一声确认 IO14->BP 接线正常，0=关闭 */
 #define CANE_ENABLE_GAIT_MODEL      1               /* 1=开启 Hi3861 端侧随机森林步态门控与抗晃动计步, 0=关闭 */
-#define CANE_GAIT_THRESHOLD         0.70f           /* 判定向前走的概率阈值（实测可微调 0.65f~0.80f） */
+#define CANE_GAIT_THRESHOLD         GAIT_DEFAULT_THRESHOLD /* 与 deploy_config.json / gait_binary_model.h 严格统一 */
 
 /* ==================== 2. 板载 OLED 驱动声明与跨线程共享状态 ==================== */
 #if CANE_ENABLE_OLED_SHOW
@@ -141,16 +141,19 @@ static int cane_append_radar_angle_json(char *json_buf, size_t buf_size, int bas
 }
 
 #if CANE_ENABLE_GAIT_MODEL
-/* 在契约 02 JSON 末尾 '}' 前安全追加端侧步态门控与累计步数 ,"mv":<0|1>,"mvp":<0.00>,"steps":<u32> */
+/* 在契约 02 JSON 末尾 '}' 前安全追加端侧步态门控、累计步数、有效落脚时间戳与单步峰谷差：
+ * ,"mv":<0|1>,"mvp":<0.00>,"steps":<u32>,"step_ts":<u32 ms>,"step_span":<0.000 g> */
 static int cane_append_gait_json(char *json_buf, size_t buf_size, int base_len,
-                                 uint8_t mv, float mvp, uint32_t steps) {
+                                 uint8_t mv, float mvp, uint32_t steps,
+                                 uint32_t step_ts_ms, float step_span_g) {
     if (json_buf == NULL || base_len <= 1 || (size_t)base_len >= buf_size || json_buf[base_len - 1] != '}') {
         return base_len;
     }
     const size_t remain = buf_size - (size_t)(base_len - 1);
     const int extra = snprintf(&json_buf[base_len - 1], remain,
-                               ",\"mv\":%u,\"mvp\":%.2f,\"steps\":%u}",
-                               (unsigned int)mv, (double)mvp, (unsigned int)steps);
+                               ",\"mv\":%u,\"mvp\":%.2f,\"steps\":%u,\"step_ts\":%u,\"step_span\":%.3f}",
+                               (unsigned int)mv, (double)mvp, (unsigned int)steps,
+                               (unsigned int)step_ts_ms, (double)step_span_g);
     if (extra < 0 || (size_t)extra >= remain) {
         json_buf[base_len - 1] = '}';
         json_buf[base_len] = '\0';
@@ -389,10 +392,16 @@ static void cane_main_task(void *arg) {
     pkt.radar_state = 0U;
 #if CANE_ENABLE_GAIT_MODEL
     gait_tracker_init(&s_gait_tracker, CANE_GAIT_THRESHOLD);
+    printf("[PathGuard] gait_tracker_init(model=%s, thr=%.3f, bss=%uB)\r\n",
+           GAIT_MODEL_NAME, (double)CANE_GAIT_THRESHOLD, (unsigned int)sizeof(s_gait_tracker));
+    uint32_t gait_infer_cnt = 0U;
+    uint32_t gait_infer_last_us = 0U;
+    uint32_t gait_infer_max_us = 0U;
+    uint64_t gait_infer_sum_us = 0ULL;
 #endif
 
     uint8_t rx_buf[64];                             /* UART2 单次读取临时缓冲 */
-    char json_buf[256];                             /* 契约 JSON 序列化缓冲（典型包长约 130 字节） */
+    char json_buf[320];                             /* 契约 JSON 序列化缓冲（含 ang + 步态 5 扩展字段约 215B） */
     uint32_t rx_bytes_total = 0U;                   /* 累计收到 JY61P 字节数（诊断统计） */
     uint32_t ok_frames = 0U;                        /* 累计解析成功 JY61P 帧数（诊断统计） */
     uint32_t last_print_ms = 0U;                    /* 上次串口抽样打印时刻 */
@@ -463,12 +472,22 @@ static void cane_main_task(void *arg) {
         }
 
 #if CANE_ENABLE_GAIT_MODEL
-        /* 3.5 端侧 50Hz 步态门控与抗晃动累计计步（每 10 帧推理一次浅层随机森林，耗时 <0.5ms） */
+        /* 3.5 端侧 50Hz 步态门控与抗晃动累计计步（每 10 帧推理一次并用 hi_get_us 实测微秒耗时） */
         if (pkt.has_imu == 1U) {
-            gait_tracker_push_50hz(&s_gait_tracker,
-                                   pkt.ax_g, pkt.ay_g, pkt.az_g,
-                                   pkt.gz_deg_s, pkt.roll_deg, pkt.pitch_deg,
-                                   now_ms);
+            const hi_u64 gait_t0_us = hi_get_us();
+            const uint8_t did_infer = gait_tracker_push_50hz(&s_gait_tracker,
+                                                             pkt.ax_g, pkt.ay_g, pkt.az_g,
+                                                             pkt.gz_deg_s, pkt.roll_deg, pkt.pitch_deg,
+                                                             now_ms);
+            if (did_infer != 0U) {
+                const uint32_t dt_us = (uint32_t)(hi_get_us() - gait_t0_us);
+                gait_infer_cnt++;
+                gait_infer_last_us = dt_us;
+                gait_infer_sum_us += (uint64_t)dt_us;
+                if (dt_us > gait_infer_max_us) {
+                    gait_infer_max_us = dt_us;
+                }
+            }
         } else {
             gait_tracker_on_timeout(&s_gait_tracker);
         }
@@ -481,7 +500,10 @@ static void cane_main_task(void *arg) {
         const int ang_json_len = cane_append_radar_angle_json(json_buf, sizeof(json_buf), base_json_len, radar_ang_deg);
 #if CANE_ENABLE_GAIT_MODEL
         const int json_len = cane_append_gait_json(json_buf, sizeof(json_buf), ang_json_len,
-                                                   s_gait_tracker.mv, s_gait_tracker.mvp, s_gait_tracker.total_steps);
+                                                   s_gait_tracker.mv, s_gait_tracker.mvp,
+                                                   s_gait_tracker.total_steps,
+                                                   s_gait_tracker.last_step_ms,
+                                                   s_gait_tracker.last_step_span_g);
 #else
         const int json_len = ang_json_len;
 #endif
@@ -527,6 +549,20 @@ static void cane_main_task(void *arg) {
             uint16_t r_dist = PATHGUARD_RADAR_NO_TARGET_CM;
             int16_t r_ang = 0;
             ms60_radar_get_diag(&r_rx, &r_ok, &r_crc, &r_type, &r_dist, &r_ang);
+#if CANE_ENABLE_GAIT_MODEL
+            const uint32_t gait_avg_us = (gait_infer_cnt > 0U)
+                                         ? (uint32_t)(gait_infer_sum_us / (uint64_t)gait_infer_cnt)
+                                         : 0U;
+            printf("[PathGuard][imu=%u/%u,rad=%u/%u/%u(b=%u,t=%u,d=%u,ang=%d),udp=%u/%u,w=%d,a=%u,g_us=%u/%u/%u] %s\r\n",
+                   (unsigned int)rx_bytes_total, (unsigned int)ok_frames,
+                   (unsigned int)r_rx, (unsigned int)r_ok, (unsigned int)r_crc,
+                   (unsigned int)radar_baud_cur, (unsigned int)r_type,
+                   (unsigned int)r_dist, (int)r_ang,
+                   (unsigned int)udp_ok, (unsigned int)udp_fail,
+                   wifi_now, (unsigned int)cane_alert_get_level(),
+                   (unsigned int)gait_infer_last_us, (unsigned int)gait_avg_us, (unsigned int)gait_infer_max_us,
+                   json_buf);
+#else
             printf("[PathGuard][imu=%u/%u,rad=%u/%u/%u(b=%u,t=%u,d=%u,ang=%d),udp=%u/%u,w=%d,a=%u] %s\r\n",
                    (unsigned int)rx_bytes_total, (unsigned int)ok_frames,
                    (unsigned int)r_rx, (unsigned int)r_ok, (unsigned int)r_crc,
@@ -534,6 +570,7 @@ static void cane_main_task(void *arg) {
                    (unsigned int)r_dist, (int)r_ang,
                    (unsigned int)udp_ok, (unsigned int)udp_fail,
                    wifi_now, (unsigned int)cane_alert_get_level(), json_buf);
+#endif
         }
 
         /* 8. 严格 20ms 精确节拍休眠：扣除本轮逻辑耗时，保证发包频率紧贴 50.0Hz 且至少让出 1ms 防任务饥饿 */

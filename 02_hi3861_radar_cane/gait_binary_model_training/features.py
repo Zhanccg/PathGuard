@@ -1,8 +1,9 @@
 """C-friendly 50Hz IMU sliding-window feature extractor (16D) for binary gait classification.
 
 Binary task:
-  - label = 1 (FORWARD): walk, slow_walk, short_step
+  - label = 1 (FORWARD): walk, slow_walk, short_step, walk_turn
   - label = 0 (STATIC) : stop, shake, turn
+  - mixed scenario (streaming eval only): start_stop
 
 Design goals:
   1. Uses ONLY fields already transmitted by the current Hi3861 UDP firmware:
@@ -23,8 +24,9 @@ TARGET_HZ: float = 50.0
 WIN_SIZE: int = 50          # 1.0 s @ 50 Hz
 STRIDE_SIZE: int = 10       # 0.2 s @ 50 Hz (5 Hz inference update rate)
 
-POSITIVE_ACTIVITIES = ("walk", "slow_walk", "short_step")
+POSITIVE_ACTIVITIES = ("walk", "slow_walk", "short_step", "walk_turn")
 NEGATIVE_ACTIVITIES = ("stop", "shake", "turn")
+MIXED_EVAL_ACTIVITIES = ("start_stop",)
 
 ACTIVITY_TO_BINARY: Dict[str, int] = {
     **{a: 1 for a in POSITIVE_ACTIVITIES},
@@ -237,6 +239,13 @@ def resample_dataframe_to_50hz(df: pd.DataFrame, target_hz: float = TARGET_HZ) -
     for meta_col in ("activity", "subject_id", "session_id"):
         if meta_col in work.columns:
             out[meta_col] = str(work[meta_col].iloc[0])
+    if "step_marker" in work.columns:
+        markers = np.zeros(len(grid_ts), dtype=np.int32)
+        src_marker = np.asarray(work["step_marker"].values, dtype=np.float64)
+        for m_idx in np.where(src_marker > 0.5)[0]:
+            nearest = int(np.argmin(np.abs(grid_ts - ts[m_idx])))
+            markers[nearest] = 1
+        out["step_marker"] = markers
     return out
 
 

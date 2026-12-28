@@ -1,81 +1,253 @@
 {
   "watermark": "REAL_DATA",
-  "split_strategy": "按独立场次防泄漏划分 (Session-Grouped Split)",
-  "train_windows": 1054,
+  "reproducibility": {
+    "python_version": "3.7.0",
+    "numpy_version": "1.15.1",
+    "sklearn_version": "0.19.2",
+    "random_seed": 42
+  },
+  "split_strategy": "严格三划分按场次防泄漏切分 (Session-Grouped Train/Val/Test)",
+  "subjects": [
+    "S01"
+  ],
+  "activities": [
+    "shake",
+    "slow_walk",
+    "stop",
+    "turn",
+    "walk"
+  ],
+  "train_windows": 681,
+  "val_windows": 373,
   "test_windows": 378,
+  "split_manifest": {
+    "train": [
+      {
+        "session_id": "S01_shake_20261224_155701",
+        "subject_id": "S01",
+        "activity": "shake",
+        "windows": 88
+      },
+      {
+        "session_id": "S01_slow_walk_20261224_155025",
+        "subject_id": "S01",
+        "activity": "slow_walk",
+        "windows": 78
+      },
+      {
+        "session_id": "S01_stop_20261224_155505",
+        "subject_id": "S01",
+        "activity": "stop",
+        "windows": 89
+      },
+      {
+        "session_id": "S01_turn_20261224_155840",
+        "subject_id": "S01",
+        "activity": "turn",
+        "windows": 86
+      },
+      {
+        "session_id": "S01_walk_20261224_152334",
+        "subject_id": "S01",
+        "activity": "walk",
+        "windows": 269
+      },
+      {
+        "session_id": "S01_walk_20261224_154027",
+        "subject_id": "S01",
+        "activity": "walk",
+        "windows": 35
+      },
+      {
+        "session_id": "S01_walk_20261224_154349",
+        "subject_id": "S01",
+        "activity": "walk",
+        "windows": 36
+      }
+    ],
+    "val": [
+      {
+        "session_id": "S01_shake_20261224_155729",
+        "subject_id": "S01",
+        "activity": "shake",
+        "windows": 88
+      },
+      {
+        "session_id": "S01_slow_walk_20261224_155345",
+        "subject_id": "S01",
+        "activity": "slow_walk",
+        "windows": 80
+      },
+      {
+        "session_id": "S01_stop_20261224_155609",
+        "subject_id": "S01",
+        "activity": "stop",
+        "windows": 88
+      },
+      {
+        "session_id": "S01_turn_20261224_155913",
+        "subject_id": "S01",
+        "activity": "turn",
+        "windows": 86
+      },
+      {
+        "session_id": "S01_walk_20261224_165448",
+        "subject_id": "S01",
+        "activity": "walk",
+        "windows": 31
+      }
+    ],
+    "test": [
+      {
+        "session_id": "S01_shake_20261224_155804",
+        "subject_id": "S01",
+        "activity": "shake",
+        "windows": 89
+      },
+      {
+        "session_id": "S01_slow_walk_20261224_155419",
+        "subject_id": "S01",
+        "activity": "slow_walk",
+        "windows": 86
+      },
+      {
+        "session_id": "S01_stop_20261224_164144",
+        "subject_id": "S01",
+        "activity": "stop",
+        "windows": 90
+      },
+      {
+        "session_id": "S01_turn_20261224_155944",
+        "subject_id": "S01",
+        "activity": "turn",
+        "windows": 87
+      },
+      {
+        "session_id": "S01_walk_20261224_165510",
+        "subject_id": "S01",
+        "activity": "walk",
+        "windows": 26
+      }
+    ]
+  },
   "recommended_hi3861_model": "shallow_rf",
+  "deploy_config": {
+    "schema_version": "2.0",
+    "watermark": "REAL_DATA",
+    "model_type": "shallow_rf",
+    "model_params": {
+      "n_estimators": 12,
+      "max_depth": 4,
+      "min_samples_leaf": 4,
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "threshold": 0.71,
+    "threshold_source": "validation_set_selected",
+    "deadzone_std": 0.025,
+    "win_size": 50,
+    "stride_size": 10,
+    "target_hz": 50.0,
+    "vote_k": 3,
+    "peak_min_height_g": 1.1,
+    "peak_min_span_g": 0.12,
+    "min_step_interval_ms": 320,
+    "startup_recover_ms": 650,
+    "weinberg_k": 0.52
+  },
   "summary": [
     {
       "model_key": "logreg",
       "model_name": "逻辑回归 (LogReg)",
       "hi3861_ready": "是",
-      "all_cv_f1_pct": 71.93,
-      "test_acc_pct": 78.04,
-      "test_macro_f1_pct": 76.43,
-      "walk_recall_pct": 87.5,
-      "static_fpr_pct": 25.94,
-      "best_threshold": 0.73,
+      "train_cv_f1_pct": 47.91,
+      "val_threshold": 0.56,
+      "val_macro_f1_pct": 75.09,
+      "val_static_fpr_pct": 17.56,
+      "test_acc_pct": 67.99,
+      "test_macro_f1_pct": 67.57,
+      "walk_recall_pct": 95.54,
+      "static_fpr_pct": 43.61,
       "est_flash_kb": 1.8,
-      "pc_latency_ms": 0.0005,
+      "pc_latency_ms": 0.0004,
       "note": "C=3.0, ~15行C代码"
     },
     {
       "model_key": "shallow_rf",
       "model_name": "浅层随机森林 (RF)",
       "hi3861_ready": "是",
-      "all_cv_f1_pct": 84.23,
-      "test_acc_pct": 97.62,
-      "test_macro_f1_pct": 97.11,
+      "train_cv_f1_pct": 48.97,
+      "val_threshold": 0.71,
+      "val_macro_f1_pct": 85.87,
+      "val_static_fpr_pct": 6.49,
+      "test_acc_pct": 93.92,
+      "test_macro_f1_pct": 92.87,
       "walk_recall_pct": 93.75,
-      "static_fpr_pct": 0.75,
-      "best_threshold": 0.8,
-      "est_flash_kb": 18.77,
-      "pc_latency_ms": 0.0026,
-      "note": "16棵树/深度5, 免标准化"
+      "static_fpr_pct": 6.02,
+      "est_flash_kb": 8.86,
+      "pc_latency_ms": 0.0022,
+      "note": "12棵树/深度4, 免标准化"
     },
     {
       "model_key": "rbf_svm",
       "model_name": "RBF核SVM (SVC)",
       "hi3861_ready": "否(PC基线)",
-      "all_cv_f1_pct": 88.16,
-      "test_acc_pct": 95.24,
-      "test_macro_f1_pct": 94.4,
-      "walk_recall_pct": 95.54,
-      "static_fpr_pct": 4.89,
-      "best_threshold": 0.77,
-      "est_flash_kb": 16.34,
+      "train_cv_f1_pct": 53.45,
+      "val_threshold": 0.6,
+      "val_macro_f1_pct": 83.14,
+      "val_static_fpr_pct": 14.12,
+      "test_acc_pct": 92.33,
+      "test_macro_f1_pct": 91.17,
+      "walk_recall_pct": 94.64,
+      "static_fpr_pct": 8.65,
+      "est_flash_kb": 18.07,
       "pc_latency_ms": 0.0045,
-      "note": "C=10.0, 支持向量=216(PC基线)"
+      "note": "C=0.5, 支持向量=242(PC基线)"
     }
   ],
-  "per_activity_accuracy_pct": {
+  "per_activity_test_accuracy_pct": {
     "logreg": {
-      "shake": 46.07,
-      "slow_walk": 86.05,
+      "shake": 5.62,
+      "slow_walk": 97.67,
       "stop": 94.44,
-      "turn": 81.61,
-      "walk": 92.31
+      "turn": 68.97,
+      "walk": 88.46
     },
     "shallow_rf": {
-      "shake": 97.75,
+      "shake": 82.02,
       "slow_walk": 93.02,
       "stop": 100.0,
       "turn": 100.0,
       "walk": 96.15
     },
     "rbf_svm": {
-      "shake": 97.75,
-      "slow_walk": 96.51,
+      "shake": 82.02,
+      "slow_walk": 97.67,
       "stop": 100.0,
-      "turn": 87.36,
-      "walk": 92.31
+      "turn": 91.95,
+      "walk": 84.62
+    }
+  },
+  "loso": {
+    "status": "pending_multi_subject",
+    "mode": "nested_leave_one_session_out_fallback",
+    "subjects": [
+      "S01"
+    ],
+    "note": "当前仅有 1 名受试者 (S01)；补齐 S02~S04 真实数据后重跑本脚本将自动输出 4 人严格 LOSO 交叉验证结果。",
+    "nested_session_summary_shallow_rf": {
+      "weighted_acc_pct": 82.61,
+      "walk_recall_pct": 70.36,
+      "static_fpr_pct": 7.46,
+      "mean_inner_val_threshold": 0.779
     }
   },
   "hi3861_best_export": {
     "header_path": "../include/gait_binary_model.h",
     "parity_c_path": "c_parity_test/test_c_parity.c",
     "model_type": "shallow_rf",
-    "est_flash_kb": 18.77,
-    "est_ram_kb": 2.0
+    "threshold": 0.71,
+    "est_flash_kb": 8.86,
+    "est_ram_kb": 1.32
   }
 }

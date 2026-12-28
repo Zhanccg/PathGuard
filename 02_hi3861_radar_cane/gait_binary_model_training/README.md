@@ -1,111 +1,99 @@
 # 成员 2：Hi3861 端侧轻量步态门控与抗晃动计步模型（`gait_binary_model_training`）
 
-本目录为 **PathGuard 成员 2（Hi3861 边缘感知端）** 的端侧 TinyML 轻量步态二分类模型训练、调优、留一盲测评估与零依赖纯 C 导出工程。
+本目录为 **PathGuard 成员 2（Hi3861 边缘感知端）** 的端侧 TinyML 轻量步态二分类模型训练、严格三划分防泄漏评估、LOSO 留一人交叉验证、门控计步评测与零依赖纯 C 导出工程。
 
-核心目标：利用 Hi3861 现有 JY61P 六轴惯导回传的 `ax, ay, az, gz, roll, pitch` 数据，在 **Hi3861 MCU 端侧实时区分「向前行进 (`mv=1`)」与「原地静止 / 原地晃动 / 原地转身 (`mv=0`)」**，并与流式波峰计步状态机 `GaitStepTracker` 结合，从源头锁死原地晃动与原地转身导致的 PDR 定位漂移；水平转向角度仍由 JY61P `yaw` / `gz` 精确提供。
-
----
-
-## 一、实测数据集与调优核心结果（真实腰部水平 JY61P 数据）
-
-- **数据规模**：17 份真实 50 Hz Wi-Fi UDP `:8888` 采集 CSV（5 类动作：`walk × 5`、`slow_walk × 3`、`stop × 3`、`shake × 3`、`turn × 3`，总计 1,432 个 1.0 s 滑窗）。
-- **切分方式**：严格按独立场次防泄漏划分（Session-Grouped Split，训练集 1,054 窗 / 测试集 378 窗，零同场次滑窗泄漏）。
-- **物理特征**：16 维与 C 语言位级对齐的时域/姿态特征（涵盖合加速度波动、波峰数、能量、峰度 `kurtosis`、Z 轴角速度统计及 `roll/pitch` 姿态抖动）。
-- **量化结果文件**：见 [`results/comparison_table.csv`](results/comparison_table.csv)、[`results/train_summary.json`](results/train_summary.json)、[`results/gated_step_eval_summary.json`](results/gated_step_eval_summary.json) 与 [`results/gated_step_eval_detail.csv`](results/gated_step_eval_detail.csv)。
-
-### 1. 三模型盲测对比（已选 `shallow_rf` 上板部署）
-
-| 模型 | 交叉验证 F1 | **独立测试集 Acc** | **测试集 Macro-F1** | **行进召回率** | **原地误报率 FPR** | 5 类盲测 (`stop / turn / shake / walk / slow_walk`) | Hi3861 上板 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 逻辑回归 (`logreg`) | `71.93%` | `78.04%` | `76.43%` | `87.50%` | `25.94%` | `94.4% / 81.6% / 46.1% / 92.3% / 86.1%` | 是 |
-| **浅层随机森林 (`shallow_rf`，上板)** | `84.23%` | **`97.62%`** | **`97.11%`** | **`93.75%`** | **`0.75%`** | **`100.0% / 100.0% / 97.8% / 96.2% / 93.0%`** | **推荐上板** |
-| RBF 核 SVM (`rbf_svm`) | `88.16%` | `95.24%` | `94.40%` | `95.54%` | `4.89%` | `100.0% / 87.4% / 97.8% / 92.3% / 96.5%` | 否（PC 基线） |
-
-### 2. 端侧「小模型门控 + 抗晃动计步」17 文件留一盲测
-
-在 17 份真实数据上执行逐文件严格留一盲测（`threshold = 0.70`, `vote_k = 3`，带 0.65 s 起步首步回补）：
-
-| 类别 | 文件数 | 传统波峰计步（无门控） | **小模型门控计步** | 虚拟位移变化（无门控 → 门控） | 效果说明 |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| `stop`（原地静止） | 3 | `2` 步 | **`1` 步** | `0.66 m → 0.35 m` | 静态零漂移 |
-| `shake`（原地猛晃） | 3 | `66` 步 | **`20` 步** | `29.71 m → 9.13 m` | 误步降 **`69.7%`** |
-| `turn`（原地转身） | 3 | `76` 步 | **`3` 步** | `26.87 m → 1.06 m` | 误步降 **`96.1%`** |
-| **原地干扰合计** | **9** | **`144` 步** | **`24` 步** | **`57.24 m → 10.54 m`** | **总误步骤降 `83.3%`** |
-| `walk`（正常行走） | 5 | `131` 步 | `103` 步 | `53.05 m → 41.55 m` | 去除起停杂步 |
-| `slow_walk`（慢走） | 3 | `72` 步 | **`66` 步** | `27.17 m → 24.95 m` | 慢走保留率 **`91.7%`** |
-
-### 3. Hi3861 零依赖纯 C 导出与对拍实测
-
-- **零 `<math.h>` 依赖**：导出头文件 [`../include/gait_binary_model.h`](../include/gait_binary_model.h) 内置单精度满精度 `gait_sqrtf()` 与全静态 `GaitStepTracker` 状态机（零动态内存分配、不占主线程栈）。
-- **Python vs C 数值对拍**：`gcc -O2 -Wall -Wextra -Werror` 20 窗盲测 **最大概率偏差 `0.000000`（20/20 零误差、零告警）**。
-- **固件资源开销**：Docker `openharmony` `hb build` 增量编译通过，整合后固件体积仅增 **`14.59 KB` Flash**（占 Hi3861 2 MB Flash 不足 **`0.7%`**）。
-- **UDP `:8888` 扩展字段**：零改动冻结头文件 `include/cane_protocol.h`，在 `src/cane_main_app.c` 末尾向后兼容追加 `,"mv":<0|1>,"mvp":<0.00>,"steps":<累计步数>`。
+核心目标：利用 Hi3861 现有 JY61P 六轴惯导回传的 `ax, ay, az, gz, roll, pitch` 数据，在 **Hi3861 MCU 端侧实时区分「向前行进 (`mv=1`)」与「原地静止 / 原地晃动 / 原地转身 (`mv=0`)」**，通过流式波峰计步状态机 `GaitStepTracker` 输出有效累计步数 `steps`、有效落脚时间戳 `step_ts` 与单步峰谷差 `step_span`，从源头抑制原地晃动与原地转身导致的 PDR 定位漂移。
 
 ---
 
-## 二、模型调优与实验结果图集
+## 一、核心工程规范升级（防泄漏 + 统一配置 + 全链路可复现）
 
-| 三模型盲测对比（准确率 / Macro-F1 / FPR） | 三模型混淆矩阵对比 |
+1. **严格三划分（`Train / Val / Test`），禁止测试集调阈值**：超参数仅在 `Train` 内部分组 CV 选择；概率阈值与上板模型仅在 `Val` 上选择；`Test` 严格锁定，仅在最终阶段按冻结阈值评估一次。
+2. **支持 4 人 LOSO 与扩展场景**：已原生支持多受试者（`S01~S04`）严格三划分 **LOSO 留一人交叉验证**，以及 `walk / slow_walk / short_step / walk_turn`（行进正类）、`stop / shake / turn`（原地负类）、`start_stop`（走走停停混合流式场景）共 **8 类场景**。
+3. **单一真相配置（[`results/deploy_config.json`](results/deploy_config.json)）**：训练验证集选定的阈值（当前 `0.710`）与波峰计步参数统一写入 `deploy_config.json`，并自动同步到 `include/gait_binary_model.h`（`GAIT_DEFAULT_THRESHOLD == GAIT_TRACKER_DEFAULT_THR`）、`src/cane_main_app.c` 与 `eval_gated_step_counter.py`，杜绝阈值分裂。
+4. **UDP `:8888` 新增 5 个端侧步态字段**（零改动冻结 `include/cane_protocol.h`）：
+   ```json
+   {..., "ang":0, "mv":1, "mvp":0.92, "steps":12, "step_ts":24680, "step_span":0.374}
+   ```
+   - `mv`：`1`=向前行进，`0`=原地静止/晃动/转身
+   - `mvp`：当前窗口向前走概率 `[0.00, 1.00]`
+   - `steps`：端侧门控防晃动累计有效步数
+   - `step_ts`：最近一次有效落脚时间戳（Hi3861 开机 `ms`）
+   - `step_span`：最近一次有效落脚的单步合加速度峰谷差（`g`，供上位机 Weinberg 步长模型直接换算步长）
+5. **完整原始数据集与训练记录入库**：当前 17 份真实 CSV（`data/raw/`）、人工标注清单（[`data/dataset_manifest.csv`](data/dataset_manifest.csv)）及完整复现日志（`results/train_run.log`、`results/eval_run.log`）均已提交。
+
+---
+
+## 二、当前真实数据集（17 份 S01）严格三划分实测结果
+
+> 当前入库真实数据包含受试者 `S01` 共 **17 份** 50 Hz 腰部水平 JY61P CSV（`Train 681 窗 / Val 373 窗 / Test 378 窗`，均按完整独立场次切分、零同场次泄漏）。多受试者 4 人 LOSO 与 8 场景评测管线已通过全流程代码回放验证；待补录 `S02~S04` 真实数据与 `short_step / start_stop / walk_turn` 及人工步数/实测距离后，重跑两条命令即可一键刷新最终全队盲测报告。
+
+### 1. 三模型严格三划分锁定测试集对比（阈值仅由 Val 选定）
+
+| 模型 | Val 选定阈值 | Val Macro-F1 | **锁定 Test Acc** | **锁定 Test Macro-F1** | **行进召回率** | **原地 FPR** | 锁定测试集 5 类分项 (`stop / turn / shake / walk / slow_walk`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 逻辑回归 (`logreg`) | `0.56` | `75.09%` | `67.99%` | `67.57%` | `95.54%` | `43.61%` | `94.4% / 69.0% / 5.6% / 88.5% / 97.7%` |
+| **浅层随机森林 (`shallow_rf`，上板)** | **`0.71`** | **`85.87%`** | **`93.92%`** | **`92.87%`** | **`93.75%`** | **`6.02%`** | **`100.0% / 100.0% / 82.0% / 96.2% / 93.0%`** |
+| RBF 核 SVM (`rbf_svm`，PC 基线) | `0.60` | `83.14%` | `92.33%` | `91.17%` | `94.64%` | `8.65%` | `100.0% / 92.0% / 82.0% / 84.6% / 97.7%` |
+
+- **嵌套留一场次盲测（Nested Leave-One-Session-Out，17 场全盲测、内层 Val 定阈值）**：`shallow_rf` 加权 Acc = **`82.61%`**、行进召回 = **`70.36%`**、原地 FPR = **`7.46%`**（详见 [`results/nested_session_cv.csv`](results/nested_session_cv.csv)）。
+
+### 2. 端侧门控计步盲测（统一配置 `threshold = 0.710`, `12 树 / 深度 4`）
+
+| 指标 | 传统无门控波峰计步 | **Hi3861 端侧随机森林门控计步** | 改善效果 |
+| :--- | :---: | :---: | :--- |
+| 原地类总误计步数（`stop + shake + turn`，共 3 分钟） | `144` 步 | **`31` 步** | **骤降 `78.5%`** |
+| **每分钟原地误计步数（综合）** | `48.00 步/分` | **`10.33 步/分`** | `stop 2.0` / `turn 2.0` / `shake 27.0 步/分` |
+| 原地虚飘总距离（Weinberg 估算） | `57.24 m` | **`13.73 m`** | **减少 `43.51 m`** |
+| 原地转身 `turn` 误计步数 | `76` 步 | **`2` 步** | **骤降 `97.4%`** |
+| 计步误差率 / 漏步率 / 误计步率 / 距离误差率 | *待补填 `dataset_manifest.csv` 人工真值* | *待补填 `dataset_manifest.csv` 人工真值* | 填完 `true_steps` 与 `true_distance_m` 自动输出 |
+
+### 3. Hi3861 硬件资源实测与对拍（详见 [`results/hi3861_resource_report.md`](results/hi3861_resource_report.md)）
+
+- **净增 Flash（`.text` + `.rodata` / `.bin` 整机 A/B 实测）**：**`+8,896 B`（`+8.69 KB`）**，仅占 Hi3861 2 MB Flash 的 **`0.42%`**。
+- **净增静态 RAM（`.bss` 全局 `s_gait_tracker`）**：**`+1,280 B`（`+1.25 KB`）**，仅占 352 KB SRAM 的 **`0.35%`**；单次推理瞬时栈峰值约 `1.7 KB`（主线程栈 `8 KB`）。
+- **Python vs C 20 窗盲测对拍**：`gcc -O2 -Wall -Wextra -Werror` 最大概率偏差 **`0.000000`**（`0/20` 错配）。
+- **开发板微秒推理耗时**：固件已内置 `hi_get_us()` 实测插桩，串口实时输出 `g_us=<last>/<avg>/<max>`，烧录上板后直接抄录实测微秒数。
+
+---
+
+## 三、模型调优与实验结果图集
+
+| 三模型锁定测试集对比（验证集定阈值） | 三模型锁定测试集混淆矩阵（零阈值泄漏） |
 | :---: | :---: |
 | ![三模型对比](results/figures/fig1_model_comparison.png) | ![混淆矩阵](results/figures/fig2_confusion_matrices.png) |
 
-| 判定阈值调优曲线（召回率 vs 原地误报率） | 16 维物理特征重要性分布 |
+| 验证集 (Val) 阈值选择曲线（禁止测试集调参） | 16 维物理特征重要性排序 |
 | :---: | :---: |
-| ![阈值调优](results/figures/fig3_threshold_tuning.png) | ![特征重要性](results/figures/fig4_feature_importance.png) |
+| ![验证集阈值曲线](results/figures/fig3_threshold_tuning.png) | ![特征重要性](results/figures/fig4_feature_importance.png) |
 
-| 门控计步 vs 传统波峰计步防漂移对比 | 5 类真实步态波形对比（精选 PPT 示例） |
+| 门控计步 vs 传统波峰计步对比（统一配置） | 5 类真实步态波形对比（精选 PPT 示例） |
 | :---: | :---: |
 | ![门控计步防漂移](results/figures/fig5_gated_step_comparison.png) | ![5类波形对比](results/figures/ppt_waveforms_compare.png) |
 
 ---
 
-## 三、目录结构
+## 四、后续补采 4 名队员 + 3 类新场景 + 人工标注的一键复现流程
 
-```text
-gait_binary_model_training/
-├── README.md                         # 本说明文档与调优结果汇总
-├── features.py                       # 16 维 C 语言位级对齐物理特征提取
-├── train_compare.py                  # 防泄漏分组切分、三模型对比调优、出图与导出 C 头文件
-├── export_hi3861_c.py                # 零 <math.h> 纯 C 头文件与对拍测试生成器
-├── eval_gated_step_counter.py        # 逐文件严格留一盲测门控计步评估与 fig5 生成
-├── inspect_single_csv.py             # 单文件/批量每步红点编号与双色转弯高亮质检脚本
-├── preview_csv_for_ppt.py            # 精选典型波形 CSV 筛选与 5 类对比图绘制
-├── realtime_udp_test.py              # UDP :8888 实时监听 / 离线回放阈值微调工具
-├── c_parity_test/
-│   ├── test_c_parity.c               # Python vs C 20 窗数值对拍与 GaitStepTracker 烟雾测试
-│   └── parity_vectors.h              # 20 组真实滑窗验证向量
-└── results/
-    ├── comparison_table.csv          # 三模型评测对比表
-    ├── train_summary.json            # 完整训练与五类分项准确率摘要
-    ├── gated_step_eval_summary.json  # 17 文件留一盲测门控计步汇总
-    ├── gated_step_eval_detail.csv    # 逐文件门控计步明细
-    ├── figures/                      # 5 张 300 DPI 实验图 + 5 类波形汇总图
-    └── ppt_selected/                 # 5 类精选原始 CSV（便于 MATLAB 精修波形图）
+### 第 1 步：补采数据放入 `data/raw/<activity>/`
+- 受试者：`S01`、`S02`、`S03`、`S04`（4 名队员，JY61P 腰部水平固定）
+- 场景目录：
+  - 正类（`label=1`）：`walk`、`slow_walk`、`short_step`（小碎步）、`walk_turn`（行走中转弯）
+  - 负类（`label=0`）：`stop`、`shake`、`turn`（原地转身）
+  - 混合场景（流式端到端评测）：`start_stop`（走走停停）
+
+### 第 2 步：在 `data/dataset_manifest.csv` 填写人工真值
+填写每条行进/混合录音的 `true_steps`（人工计数真实步数）与 `true_distance_m`（卷尺/地砖实测行走米数）；`stop / shake / turn` 保持 `0` 和 `0.0`。
+
+### 第 3 步：一键重训（自动触发 4 人 LOSO + 生成统一 `deploy_config.json` + 导出 C 头文件）
+```bash
+python train_compare.py --data-dir ./data/raw --out-dir ./results
+python eval_gated_step_counter.py --data-dir ./data/raw --out-dir ./results --config ./results/deploy_config.json --manifest ./data/dataset_manifest.csv
 ```
 
----
-
-## 四、复现与验证命令
-
-### 1. 模型训练对比与 C 头文件导出
+### 第 4 步：更新上板头文件、跑 `gcc` 位级对拍并编译烧录
 ```bash
-python train_compare.py --data-dir ./data/raw --out-dir ./outputs
-```
-
-### 2. 门控计步留一盲测评估
-```bash
-python eval_gated_step_counter.py --data-dir ./data/raw --out-dir ./outputs
-```
-
-### 3. Python vs C 位级对拍验证（Linux / Ubuntu VM）
-```bash
-cd c_parity_test
-gcc -O2 -Wall -Wextra -Werror -I../../include test_c_parity.c -lm -o test_c_parity
-./test_c_parity
-rm -f test_c_parity
-```
-
-### 4. 实时 UDP `:8888` 阈值联调
-```bash
-python realtime_udp_test.py --model ./outputs/models/shallow_rf.pkl --udp-port 8888 --threshold 0.70 --vote-k 3
+cp results/hi3861_export/best/gait_binary_model.h ../include/gait_binary_model.h
+cp results/hi3861_export/best/test_c_parity.c results/hi3861_export/best/parity_vectors.h c_parity_test/
+cd c_parity_test && gcc -O2 -Wall -Wextra -Werror -I../../include test_c_parity.c -lm -o /tmp/test_c_parity && /tmp/test_c_parity && rm -f /tmp/test_c_parity
 ```

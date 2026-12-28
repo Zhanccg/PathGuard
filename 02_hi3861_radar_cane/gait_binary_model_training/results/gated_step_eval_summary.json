@@ -1,54 +1,110 @@
 {
-  "threshold": 0.7,
-  "vote_k": 3,
+  "eval_mode": "LOO_Leave_One_Session_Out",
+  "subjects": [
+    "S01"
+  ],
+  "unified_config": {
+    "threshold": 0.71,
+    "deadzone_std": 0.025,
+    "vote_k": 3,
+    "peak_min_height_g": 1.1,
+    "peak_min_span_g": 0.12,
+    "min_step_interval_ms": 320,
+    "startup_recover_ms": 650,
+    "rf_n_estimators": 12,
+    "rf_max_depth": 4
+  },
   "by_activity": [
     {
       "activity": "walk",
       "files": 5,
+      "duration_s": 99.9,
+      "true_steps": null,
       "ungated_steps": 131,
       "gated_steps": 103,
       "ungated_dist_m": 53.05,
-      "gated_dist_m": 41.55
+      "gated_dist_m": 41.57,
+      "gated_false_per_min": null
     },
     {
       "activity": "slow_walk",
       "files": 3,
+      "duration_s": 60.0,
+      "true_steps": null,
       "ungated_steps": 72,
-      "gated_steps": 66,
+      "gated_steps": 60,
       "ungated_dist_m": 27.17,
-      "gated_dist_m": 24.95
+      "gated_dist_m": 22.86,
+      "gated_false_per_min": null
     },
     {
       "activity": "stop",
       "files": 3,
+      "duration_s": 60.0,
+      "true_steps": 0,
       "ungated_steps": 2,
-      "gated_steps": 1,
+      "gated_steps": 2,
       "ungated_dist_m": 0.66,
-      "gated_dist_m": 0.35
+      "gated_dist_m": 0.66,
+      "gated_false_per_min": 2.0
     },
     {
       "activity": "shake",
       "files": 3,
+      "duration_s": 60.0,
+      "true_steps": 0,
       "ungated_steps": 66,
-      "gated_steps": 20,
+      "gated_steps": 27,
       "ungated_dist_m": 29.71,
-      "gated_dist_m": 9.13
+      "gated_dist_m": 12.35,
+      "gated_false_per_min": 27.0
     },
     {
       "activity": "turn",
       "files": 3,
+      "duration_s": 60.0,
+      "true_steps": 0,
       "ungated_steps": 76,
-      "gated_steps": 3,
+      "gated_steps": 2,
       "ungated_dist_m": 26.87,
-      "gated_dist_m": 1.06
+      "gated_dist_m": 0.72,
+      "gated_false_per_min": 2.0
     }
   ],
   "negative_false_steps_ungated": 144,
-  "negative_false_steps_gated": 24,
-  "false_step_reduction_pct": 83.33,
+  "negative_false_steps_gated": 31,
+  "false_step_reduction_pct": 78.47,
   "negative_drift_m_ungated": 57.24,
-  "negative_drift_m_gated": 10.54,
+  "negative_drift_m_gated": 13.73,
   "positive_steps_ungated": 203,
-  "positive_steps_gated": 169,
-  "positive_step_retention_pct": 83.25
+  "positive_steps_gated": 163,
+  "positive_step_retention_pct": 80.3,
+  "metrics_ungated": {
+    "gt_annotated_walking_files": 0,
+    "gt_match_mode": "pending_walking_gt_annotation",
+    "step_error_rate_pct": null,
+    "miss_rate_pct": null,
+    "false_step_rate_pct": null,
+    "static_false_steps_per_min": 48.0,
+    "static_false_steps_per_min_by_class": {
+      "stop": 2.0,
+      "shake": 66.0,
+      "turn": 76.0
+    },
+    "distance_error_pct": null
+  },
+  "metrics_gated": {
+    "gt_annotated_walking_files": 0,
+    "gt_match_mode": "pending_walking_gt_annotation",
+    "step_error_rate_pct": null,
+    "miss_rate_pct": null,
+    "false_step_rate_pct": null,
+    "static_false_steps_per_min": 10.33,
+    "static_false_steps_per_min_by_class": {
+      "stop": 2.0,
+      "shake": 27.0,
+      "turn": 2.0
+    },
+    "distance_error_pct": null
+  }
 }

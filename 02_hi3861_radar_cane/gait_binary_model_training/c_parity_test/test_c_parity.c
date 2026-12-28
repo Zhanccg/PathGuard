@@ -25,22 +25,25 @@ int main(void) {
         if (c_cls != py_cls) mismatch_cls++;
         printf("[%02d] py=%.5f  c=%.5f  diff=%.6f  cls=%d\n", i, py_prob, c_prob, err, c_cls);
     }
-    printf("\nModel=%s  MaxProbDiff=%.6f  ClassMismatches=%d/%d\n",
-           GAIT_MODEL_NAME, max_err, mismatch_cls, NUM_PARITY_SAMPLES);
+    printf("\nModel=%s  Thr=%.4f  MaxProbDiff=%.6f  ClassMismatches=%d/%d\n",
+           GAIT_MODEL_NAME, (double)GAIT_DEFAULT_THRESHOLD, (double)max_err, mismatch_cls, NUM_PARITY_SAMPLES);
 
-    /* Also exercise GaitStepTracker streaming API to confirm zero warnings & clean ring-buffer execution */
+    /* Also exercise GaitStepTracker streaming API (including step_ts & step_span) */
     static GaitStepTracker tr;
     gait_tracker_init(&tr, GAIT_TRACKER_DEFAULT_THR);
+    unsigned int infer_calls = 0U;
     for (int i = 0; i < GAIT_WIN_SIZE; ++i) {
-        gait_tracker_push_50hz(
+        infer_calls += (unsigned int)gait_tracker_push_50hz(
             &tr,
             PARITY_SAMPLES[0].ax[i], PARITY_SAMPLES[0].ay[i], PARITY_SAMPLES[0].az[i],
             PARITY_SAMPLES[0].gz[i], PARITY_SAMPLES[0].roll[i], PARITY_SAMPLES[0].pitch[i],
             (uint32_t)(i * 20)
         );
     }
-    printf("Tracker smoke: mv=%u  mvp=%.4f  steps=%u\n",
-           (unsigned int)tr.mv, tr.mvp, (unsigned int)tr.total_steps);
+    printf("Tracker smoke: sizeof=%u B  infer_calls=%u  mv=%u  mvp=%.4f  steps=%u  step_ts=%u  step_span=%.3f\n",
+           (unsigned int)sizeof(GaitStepTracker), infer_calls,
+           (unsigned int)tr.mv, (double)tr.mvp, (unsigned int)tr.total_steps,
+           (unsigned int)tr.last_step_ms, (double)tr.last_step_span_g);
     gait_tracker_on_timeout(&tr);
 
     if (max_err < 1e-3f && mismatch_cls == 0) {
