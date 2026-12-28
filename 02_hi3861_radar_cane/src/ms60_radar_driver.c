@@ -33,11 +33,22 @@
 #define MS60_DRAIN_LIMIT_BYTES      512U    /* 单次调用最多吸干的 UART1 字节数，防死循环 */
 
 #define MS60_POLL_INTERVAL_MS       60U     /* 主动发送 58 30 00 88 00 的查询周期 (60ms ≈ 16.7Hz) */
+#define MS60_MIN_VALID_DIST_CM      25U     /* 近距盲区下限 (cm)：屏蔽手/衣领/盲杖支架等超近距自反射噪点 */
 #define MS60_MAX_VALID_DIST_CM      500U    /* 契约 02 有效测距上限 (cm)，超过则统一上报 999 */
-#define MS60_FRONT_SECTOR_DEG       28      /* 正前方扇区半角 (度)：收窄至 ±28° 专注正前方避障，滤除走廊左右墙壁回波 */
-#define MS60_NO_TARGET_TIMEOUT_MS   500U    /* 超过 500ms 未见有效目标则清空窗口恢复 d=999, st=0 */
-#define MS60_MIN_RB_CONF            12U     /* 手册规定 rb_conf < 12 时距离可能不准，予以舍弃 */
-#define MS60_MIN_ANGLE_CONF         8U      /* 手册规定 angle_conf < 8 时角度可能不准，不作侧向误杀 */
+#define MS60_FRONT_SECTOR_DEG       22      /* 正前方扇区半角 (度)：收窄至 ±22° 专注正前方通道，滤除侧向桌椅/墙壁回波 */
+#define MS60_NO_TARGET_TIMEOUT_MS   500U    /* 超过 500ms 未见确认目标则清空窗口恢复 d=999, st=0 */
+#define MS60_MIN_RB_CONF            15U     /* 距离置信度门槛 (0~16)：实测真目标为 16，抬高至 15 滤除弱多径鬼影 */
+#define MS60_MIN_ANGLE_CONF         12U     /* 角度置信度门槛 (0~16)：低于 12 的不可靠角度帧直接丢弃，防侧向鬼影混入 */
+
+/* 多级去噪与稳态防抖参数（消除多目标/多径跳点导致的 Qt 大屏满屏红点） */
+#define MS60_CONFIRM_FRAMES         3U      /* 连续确认帧数：新目标或跳变目标须连续稳定 3 帧 (~180ms) 才确认上屏 */
+#define MS60_MAX_JUMP_DIST_CM       35U     /* 帧间最大连续距离跳变门限 (cm)：超限判为跳点/切目标，进入候选确认 */
+#define MS60_MAX_JUMP_ANG_DEG       15      /* 帧间最大连续角度跳变门限 (deg)：超限判为跳点/切目标，进入候选确认 */
+#define MS60_DEADBAND_DIST_CM       8U      /* 距离输出死区 (cm)：静止障碍微抖 < 8cm 锁住输出，防地图连环刷红点 */
+#define MS60_DEADBAND_ANG_DEG       4       /* 角度输出死区 (deg)：静止障碍微抖 < 4° 锁住输出 */
+#define MS60_EMA_PREV_WEIGHT        7U      /* 轻度一阶平滑旧值权重 (0.7) */
+#define MS60_EMA_NEW_WEIGHT         3U      /* 轻度一阶平滑新值权重 (0.3) */
+#define MS60_INVERT_ANGLE_SIGN      0       /* 角度符号校正：若实测右移角度为负，将此宏改为 1 对齐契约“右正左负” */
 
 /* 兼容保留：AT6010 0x5A 主动上报 PAYLOAD[0] 的 TYPE 枚举 */
 #define MS60_TYPE_FULL_INFO         0x00U
@@ -60,9 +71,22 @@ static int16_t s_ang_win[5] = {0, 0, 0, 0, 0};          /* 5 点滑动中值滤�
 static uint8_t s_win_pos = 0U;                          /* 环形窗口下一个写入槽位 (0~4) */
 static int16_t s_filtered_angle_deg = 0;                /* 同步输出给上位机的滤波后障碍物水平角度 (无目标为 0) */
 static uint8_t s_latest_state = 0U;                     /* 最近一次检出障碍物的状态码 (1=运动, 2=静止/微动) */
-static uint32_t s_last_target_ms = 0U;                  /* 最近一次收到有效障碍物帧的系统毫秒时刻 */
-static bool s_has_target = false;                       /* 当前是否处于“存在有效目标”状态 */
+static uint32_t s_last_target_ms = 0U;                  /* 最近一次收到确认障碍物帧的系统毫秒时刻 */
+static bool s_has_target = false;                       /* 当前是否处于“存在已确认目标”状态 */
 static uint32_t s_last_poll_ms = 0U;                    /* 上次发送 58 30 00 88 00 主动查询指令的时刻 */
+
+/* 主跟踪器 + 候选挑战者状态（防多径跳点与 A/B 物件间乒乓来回跳） */
+static uint16_t s_track_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM; /* 当前已锁定主目标的参考距离 (cm) */
+static int16_t s_track_angle_deg = 0;                   /* 当前已锁定主目标的参考角度 (deg) */
+static uint16_t s_cand_d_hist[MS60_CONFIRM_FRAMES];     /* 候选目标最近 N 帧距离历史 */
+static int16_t s_cand_a_hist[MS60_CONFIRM_FRAMES];      /* 候选目标最近 N 帧角度历史 */
+static uint8_t s_cand_streak = 0U;                      /* 候选目标已连续一致的帧数 (0 ~ MS60_CONFIRM_FRAMES) */
+
+/* 输出端死区锁定 + 轻度 EMA 平滑状态（仅在有新雷达帧更新窗口时推进，避免 50Hz 主循环重复平滑） */
+static bool s_filter_dirty = false;                     /* 标记滤波窗口自上次读出后是否收到新帧 */
+static bool s_out_valid = false;                        /* 当前输出锁存器是否处于有效目标态 */
+static uint16_t s_out_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM; /* 经死区锁定+EMA平滑后的输出距离 (cm) */
+static int16_t s_out_angle_deg = 0;                     /* 经死区锁定+EMA平滑后的输出角度 (deg) */
 
 /* 串口诊断统计（供 cane_main_app.c 在 UartAssist 打印，绝不影响契约 JSON） */
 static uint32_t s_rx_bytes_total = 0U;                  /* UART1 累计接收原始字节数 */
@@ -127,7 +151,53 @@ static int16_t ms60_median_filter_i16_5(int16_t w0, int16_t w1, int16_t w2, int1
     return a[2];
 }
 
-/* 清空 5 点距离/角度滤波窗口为“无目标 (999 / 0°)”并重置目标状态 */
+/* 3 点中值辅助（无符号 16 位距离） */
+static uint16_t ms60_median_u16_3(uint16_t a, uint16_t b, uint16_t c) {
+    if (a > b) { const uint16_t t = a; a = b; b = t; }
+    if (b > c) { const uint16_t t = b; b = c; c = t; }
+    if (a > b) { const uint16_t t = a; a = b; b = t; }
+    return b;
+}
+
+/* 3 点中值辅助（有符号 16 位角度） */
+static int16_t ms60_median_i16_3(int16_t a, int16_t b, int16_t c) {
+    if (a > b) { const int16_t t = a; a = b; b = t; }
+    if (b > c) { const int16_t t = b; b = c; c = t; }
+    if (a > b) { const int16_t t = a; a = b; b = t; }
+    return b;
+}
+
+/* 纯整数对称四舍五入 EMA：out = (7 * prev + 3 * curr) / 10 */
+static uint16_t ms60_ema_u16(uint16_t prev, uint16_t curr) {
+    const uint32_t num = (uint32_t)MS60_EMA_PREV_WEIGHT * (uint32_t)prev +
+                         (uint32_t)MS60_EMA_NEW_WEIGHT * (uint32_t)curr + 5U;
+    return (uint16_t)(num / 10U);
+}
+
+static int16_t ms60_ema_i16(int16_t prev, int16_t curr) {
+    const int32_t num = (int32_t)MS60_EMA_PREV_WEIGHT * (int32_t)prev +
+                        (int32_t)MS60_EMA_NEW_WEIGHT * (int32_t)curr;
+    const int32_t adj = (num >= 0) ? 5 : -5;
+    return (int16_t)((num + adj) / 10);
+}
+
+/* 判断两帧目标是否在连续跳变门限内（|Δd| <= 35cm 且 |Δang| <= 15°） */
+static bool ms60_is_continuous(uint16_t d1, int16_t a1, uint16_t d2, int16_t a2) {
+    const int dd = ms60_abs_int((int)d1 - (int)d2);
+    const int da = ms60_abs_int((int)a1 - (int)a2);
+    return (dd <= (int)MS60_MAX_JUMP_DIST_CM) && (da <= MS60_MAX_JUMP_ANG_DEG);
+}
+
+/* 清空候选挑战者状态 */
+static void ms60_reset_candidate(void) {
+    s_cand_streak = 0U;
+    for (uint8_t i = 0U; i < MS60_CONFIRM_FRAMES; ++i) {
+        s_cand_d_hist[i] = PATHGUARD_RADAR_NO_TARGET_CM;
+        s_cand_a_hist[i] = 0;
+    }
+}
+
+/* 清空 5 点距离/角度滤波窗口为“无目标 (999 / 0°)”并重置全部跟踪与输出锁存状态 */
 static void ms60_reset_filter_window(void) {
     for (uint8_t i = 0U; i < 5U; ++i) {
         s_dist_win[i] = PATHGUARD_RADAR_NO_TARGET_CM;   /* 逐槽填回无目标占位值 999 */
@@ -136,34 +206,85 @@ static void ms60_reset_filter_window(void) {
     s_win_pos = 0U;                                     /* 写入指针归零 */
     s_latest_state = 0U;                                /* 状态码归 0 */
     s_filtered_angle_deg = 0;                           /* 输出角度归 0° */
-    s_has_target = false;                               /* 清除有目标标志 */
+    s_has_target = false;                               /* 清除已确认目标标志 */
+    s_track_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM;
+    s_track_angle_deg = 0;
+    ms60_reset_candidate();
+    s_out_valid = false;
+    s_out_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM;
+    s_out_angle_deg = 0;
+    s_filter_dirty = true;
 }
 
-/* 将一帧原始测距与水平角度同步压入 5 点滑动窗口并刷新时间戳 */
+/* 将一帧有效原始测距与水平角度经过“主跟踪连续性 + 3 帧候选确认”门控后压入 5 点滑动窗口 */
 static void ms60_push_sample(uint16_t raw_dist_cm, int16_t raw_angle_deg,
                              uint8_t raw_state, uint32_t now_ms) {
-    /* 无目标或超出 500cm 有效量程：压入 999 与 0° */
-    if (raw_state == 0U || raw_dist_cm == 0U || raw_dist_cm > MS60_MAX_VALID_DIST_CM) {
-        s_dist_win[s_win_pos] = PATHGUARD_RADAR_NO_TARGET_CM;
-        s_ang_win[s_win_pos] = 0;
-        s_win_pos = (uint8_t)((s_win_pos + 1U) % 5U);
+    /* 1. 无目标或超出 [25cm, 500cm] 有效量程：清空候选并向窗口滚入 999 / 0° */
+    if (raw_state == 0U ||
+        raw_dist_cm < MS60_MIN_VALID_DIST_CM ||
+        raw_dist_cm > MS60_MAX_VALID_DIST_CM) {
+        ms60_reset_candidate();
+        if (s_has_target) {
+            s_dist_win[s_win_pos] = PATHGUARD_RADAR_NO_TARGET_CM;
+            s_ang_win[s_win_pos] = 0;
+            s_win_pos = (uint8_t)((s_win_pos + 1U) % 5U);
+            s_filter_dirty = true;
+        }
         return;
     }
 
-    /* 首次从无目标切到发现障碍：预热距离与角度窗口前 3 槽，确保突发障碍零延迟出准确距离和角度 */
-    if (!s_has_target) {
-        s_dist_win[0] = raw_dist_cm; s_ang_win[0] = raw_angle_deg;
-        s_dist_win[1] = raw_dist_cm; s_ang_win[1] = raw_angle_deg;
-        s_dist_win[2] = raw_dist_cm; s_ang_win[2] = raw_angle_deg;
-        s_win_pos = 3U;
-    } else {
-        s_dist_win[s_win_pos] = raw_dist_cm;            /* 常规滚动覆盖最旧距离采样 */
-        s_ang_win[s_win_pos] = raw_angle_deg;           /* 常规滚动覆盖最旧角度采样 */
+    /* 2. 若已锁定主目标且本帧在连续门限内：直接稳定跟踪，清空任何偶发跳变挑战者 */
+    if (s_has_target &&
+        ms60_is_continuous(raw_dist_cm, raw_angle_deg, s_track_dist_cm, s_track_angle_deg)) {
+        ms60_reset_candidate();
+        s_dist_win[s_win_pos] = raw_dist_cm;
+        s_ang_win[s_win_pos] = raw_angle_deg;
         s_win_pos = (uint8_t)((s_win_pos + 1U) % 5U);
+        s_track_dist_cm = raw_dist_cm;
+        s_track_angle_deg = raw_angle_deg;
+        s_latest_state = raw_state;
+        s_last_target_ms = now_ms;
+        s_filter_dirty = true;
+        return;
     }
-    s_latest_state = raw_state;                         /* 保存动静状态码 (1=运动, 2=静止/微动) */
-    s_last_target_ms = now_ms;                          /* 刷新最近有效目标时刻 */
-    s_has_target = true;                                /* 标记当前存在有效目标 */
+
+    /* 3. 新目标出现或大幅跳变：进入候选挑战者连续确认（必须连续 3 帧一致，拦截单帧飞点与多径乒乓） */
+    if (s_cand_streak == 0U ||
+        !ms60_is_continuous(raw_dist_cm, raw_angle_deg,
+                            s_cand_d_hist[s_cand_streak - 1U],
+                            s_cand_a_hist[s_cand_streak - 1U])) {
+        s_cand_d_hist[0] = raw_dist_cm;
+        s_cand_a_hist[0] = raw_angle_deg;
+        s_cand_streak = 1U;
+        return;
+    }
+
+    s_cand_d_hist[s_cand_streak] = raw_dist_cm;
+    s_cand_a_hist[s_cand_streak] = raw_angle_deg;
+    s_cand_streak++;
+
+    if (s_cand_streak < MS60_CONFIRM_FRAMES) {
+        return;                                         /* 未满 3 帧连续稳定，绝不污染输出窗口 */
+    }
+
+    /* 4. 候选连续稳定满 3 帧：晋升为主目标，用 3 帧实测历史 + 3 帧中值填满 5 槽窗口实现干净切换 */
+    const uint16_t seed_d = ms60_median_u16_3(s_cand_d_hist[0], s_cand_d_hist[1], s_cand_d_hist[2]);
+    const int16_t seed_a = ms60_median_i16_3(s_cand_a_hist[0], s_cand_a_hist[1], s_cand_a_hist[2]);
+    s_dist_win[0] = s_cand_d_hist[0]; s_ang_win[0] = s_cand_a_hist[0];
+    s_dist_win[1] = s_cand_d_hist[1]; s_ang_win[1] = s_cand_a_hist[1];
+    s_dist_win[2] = s_cand_d_hist[2]; s_ang_win[2] = s_cand_a_hist[2];
+    s_dist_win[3] = seed_d;           s_ang_win[3] = seed_a;
+    s_dist_win[4] = seed_d;           s_ang_win[4] = seed_a;
+    s_win_pos = 3U;
+
+    s_track_dist_cm = raw_dist_cm;
+    s_track_angle_deg = raw_angle_deg;
+    s_latest_state = raw_state;
+    s_last_target_ms = now_ms;
+    s_has_target = true;
+    s_out_valid = false;                                /* 切换新目标直接对齐 3 帧中值，防旧/新目标插值出虚空中间红点 */
+    s_filter_dirty = true;
+    ms60_reset_candidate();
 }
 
 /* ==================== 4. 毫米级 0x30 结构体解析与 0x5A 兼容解析 ==================== */
@@ -176,9 +297,12 @@ static void ms60_handle_fmcw_det_info(const uint8_t *info20, uint32_t now_ms) {
     const uint8_t is_detected = info20[0];              /* 综合检出标志 (1=检出, 0=无人/无障碍) */
     const uint8_t det_result = info20[1];               /* 0x01靠近/0x02远离/0x04运动/0x08微动/0x10呼吸 */
     const uint16_t range_mm = ms60_le_u16(info20[2], info20[3]); /* 毫米级原始距离 (mm) */
-    const int16_t angle_deg = ms60_le_i16(info20[4], info20[5]); /* 水平角度 (1°) */
-    const uint8_t rb_conf = info20[14];                 /* 距离置信度 (0~16，手册规定 <12 不准) */
-    const uint8_t angle_conf = info20[15];              /* 角度置信度 (0~16，手册规定 <8 不准) */
+    int16_t angle_deg = ms60_le_i16(info20[4], info20[5]);       /* 水平角度 (1°) */
+#if MS60_INVERT_ANGLE_SIGN
+    angle_deg = (int16_t)(-angle_deg);
+#endif
+    const uint8_t rb_conf = info20[14];                 /* 距离置信度 (0~16) */
+    const uint8_t angle_conf = info20[15];              /* 角度置信度 (0~16) */
 
     if (is_detected == 0U) {                            /* 雷达明确报告当前无目标 */
         s_last_raw_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM;
@@ -191,20 +315,25 @@ static void ms60_handle_fmcw_det_info(const uint8_t *info20, uint32_t now_ms) {
     s_last_raw_dist_cm = dist_cm;                       /* 保存原始距离供诊断打印 */
     s_last_raw_angle = angle_deg;                       /* 保存原始角度供诊断打印 */
 
-    if (rb_conf < MS60_MIN_RB_CONF) {                   /* 距离置信度不足 12：丢弃本次噪点，不污染滤波窗口 */
+    /* 低距离/低角度置信度帧直接丢弃，防止多径鬼影绕过扇区过滤污染窗口 */
+    if (rb_conf < MS60_MIN_RB_CONF || angle_conf < MS60_MIN_ANGLE_CONF) {
+        if (!s_has_target) {
+            ms60_reset_candidate();
+        }
         return;
     }
-    /* 仅当角度置信度 >= 8 且目标确实位于 ±28° 以外侧向时才过滤，避免低角度置信度误杀正前方障碍 */
-    if (angle_conf >= MS60_MIN_ANGLE_CONF && ms60_abs_int((int)angle_deg) > MS60_FRONT_SECTOR_DEG) {
+
+    /* 近距盲区 (<25cm) 或超出 ±22° 正前方扇区：按无正前方有效障碍处理 */
+    if (dist_cm < MS60_MIN_VALID_DIST_CM ||
+        dist_cm > MS60_MAX_VALID_DIST_CM ||
+        ms60_abs_int((int)angle_deg) > MS60_FRONT_SECTOR_DEG) {
         ms60_push_sample(PATHGUARD_RADAR_NO_TARGET_CM, 0, 0U, now_ms);
         return;
     }
 
     /* 靠近(0x01)/远离(0x02)/运动(0x04) 归类为 1(运动/突发)；微动(0x08)/呼吸(0x10) 归类为 2(静止/微动) */
     const uint8_t state = ((det_result & 0x07U) != 0U) ? 1U : 2U;
-    /* 当角度置信度 >= 8 时采用实测角度，否则沿用上次可靠角度避免噪点跳变 */
-    const int16_t valid_ang = (angle_conf >= MS60_MIN_ANGLE_CONF) ? angle_deg : s_filtered_angle_deg;
-    ms60_push_sample(dist_cm, valid_ang, state, now_ms); /* 距离与角度同步压入 5 点中值滤波窗口 */
+    ms60_push_sample(dist_cm, angle_deg, state, now_ms);
 }
 
 /* 解析校验通过的 0x59 回复帧 (frame[0]=0x59, frame[1]=CMD, frame[2]=LEN, frame[3..]=PARA) */
@@ -562,16 +691,35 @@ bool ms60_radar_read_filtered(uint16_t *out_dist_cm, uint8_t *out_state) {
     const uint16_t med_cm = radar_median_filter_5(
         s_dist_win[0], s_dist_win[1], s_dist_win[2], s_dist_win[3], s_dist_win[4]);
 
-    /* 5. 严格按契约 02 输出：无目标或 >500cm 统一输出 d=999, st=0，角度同步归 0° */
-    if (med_cm == 0U || med_cm > MS60_MAX_VALID_DIST_CM) {
+    /* 5. 输出端死区锁定 + 轻度一阶平滑（仅在新雷达帧到达时推进，杜绝 50Hz 主循环重复衰减与微小抖动） */
+    if (med_cm < MS60_MIN_VALID_DIST_CM || med_cm > MS60_MAX_VALID_DIST_CM) {
+        if (s_has_target || s_out_valid) {
+            ms60_reset_filter_window();
+        }
+        s_filter_dirty = false;
         *out_dist_cm = PATHGUARD_RADAR_NO_TARGET_CM;
         *out_state = 0U;
         s_filtered_angle_deg = 0;
     } else {
-        *out_dist_cm = med_cm;
-        *out_state = (s_latest_state == 0U) ? 1U : s_latest_state;
-        s_filtered_angle_deg = ms60_median_filter_i16_5(
+        const int16_t med_ang = ms60_median_filter_i16_5(
             s_ang_win[0], s_ang_win[1], s_ang_win[2], s_ang_win[3], s_ang_win[4]);
+        if (!s_out_valid) {
+            s_out_dist_cm = med_cm;
+            s_out_angle_deg = med_ang;
+            s_out_valid = true;
+        } else if (s_filter_dirty) {
+            const int dd = ms60_abs_int((int)med_cm - (int)s_out_dist_cm);
+            const int da = ms60_abs_int((int)med_ang - (int)s_out_angle_deg);
+            /* 距离微抖 < 8cm 且角度微抖 < 4° 时锁死输出旧值；超出死区再 0.7/0.3 平滑跟进 */
+            if (dd >= (int)MS60_DEADBAND_DIST_CM || da >= MS60_DEADBAND_ANG_DEG) {
+                s_out_dist_cm = ms60_ema_u16(s_out_dist_cm, med_cm);
+                s_out_angle_deg = ms60_ema_i16(s_out_angle_deg, med_ang);
+            }
+        }
+        s_filter_dirty = false;
+        *out_dist_cm = s_out_dist_cm;
+        *out_state = (s_latest_state == 0U) ? 1U : s_latest_state;
+        s_filtered_angle_deg = s_out_angle_deg;
     }
     return true;
 }

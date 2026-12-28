@@ -1,0 +1,54 @@
+{
+  "threshold": 0.7,
+  "vote_k": 3,
+  "by_activity": [
+    {
+      "activity": "walk",
+      "files": 5,
+      "ungated_steps": 131,
+      "gated_steps": 103,
+      "ungated_dist_m": 53.05,
+      "gated_dist_m": 41.55
+    },
+    {
+      "activity": "slow_walk",
+      "files": 3,
+      "ungated_steps": 72,
+      "gated_steps": 66,
+      "ungated_dist_m": 27.17,
+      "gated_dist_m": 24.95
+    },
+    {
+      "activity": "stop",
+      "files": 3,
+      "ungated_steps": 2,
+      "gated_steps": 1,
+      "ungated_dist_m": 0.66,
+      "gated_dist_m": 0.35
+    },
+    {
+      "activity": "shake",
+      "files": 3,
+      "ungated_steps": 66,
+      "gated_steps": 20,
+      "ungated_dist_m": 29.71,
+      "gated_dist_m": 9.13
+    },
+    {
+      "activity": "turn",
+      "files": 3,
+      "ungated_steps": 76,
+      "gated_steps": 3,
+      "ungated_dist_m": 26.87,
+      "gated_dist_m": 1.06
+    }
+  ],
+  "negative_false_steps_ungated": 144,
+  "negative_false_steps_gated": 24,
+  "false_step_reduction_pct": 83.33,
+  "negative_drift_m_ungated": 57.24,
+  "negative_drift_m_gated": 10.54,
+  "positive_steps_ungated": 203,
+  "positive_steps_gated": 169,
+  "positive_step_retention_pct": 83.25
+}

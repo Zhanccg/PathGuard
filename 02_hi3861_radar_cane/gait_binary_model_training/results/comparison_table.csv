@@ -1,0 +1,4 @@
+﻿all_cv_f1_pct,best_threshold,est_flash_kb,hi3861_ready,model_key,model_name,note,pc_latency_ms,static_fpr_pct,test_acc_pct,test_macro_f1_pct,walk_recall_pct
+71.93,0.73,1.8,是,logreg,逻辑回归 (LogReg),"C=3.0, ~15行C代码",0.0005,25.94,78.04,76.43,87.5
+84.23,0.8,18.77,是,shallow_rf,浅层随机森林 (RF),"16棵树/深度5, 免标准化",0.0026,0.75,97.62,97.11,93.75
+88.16,0.77,16.34,否(PC基线),rbf_svm,RBF核SVM (SVC),"C=10.0, 支持向量=216(PC基线)",0.0045,4.89,95.24,94.4,95.54

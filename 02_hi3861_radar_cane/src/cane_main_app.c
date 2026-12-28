@@ -15,6 +15,7 @@
 #include "jy61p_driver.h"       /* 冻结 JY61P UART2 驱动与 11 字节状态机解析接口 */
 #include "wifi_udp_client.h"    /* 冻结 Wi-Fi STA + lwIP UDP 发送接口 */
 #include "cane_alert_driver.h"  /* 新增：主板无源蜂鸣器 (GPIO14/PWM5) 分级报警接口 */
+#include "gait_binary_model.h"  /* 新增：端侧 16 维浅层随机森林步态门控 + 抗晃动计步模型 */
 
 /* 由 ms60_radar_driver.c 提供的诊断与握手探测辅助（保持冻结 ms60_radar_driver.h 零修改） */
 extern void ms60_radar_send_probe(void);
@@ -56,10 +57,12 @@ extern void ms60_radar_get_diag(uint32_t *out_rx_bytes, uint32_t *out_ok_frames,
 
 #define CANE_ENABLE_OLED_SHOW       1               /* OLED 总开关：1=开启独立低优先级 OLED 刷新线程，0=完全关闭 */
 #define CANE_OLED_SHOW_RADAR        1               /* OLED 分项开关：1=显示 MS60 雷达(距离/水平角度/报警)，0=不显示 */
-#define CANE_OLED_SHOW_IMU          0               /* OLED 分项开关：1=显示 JY61P 姿态与加速度，0=不显示 */
+#define CANE_OLED_SHOW_IMU          0                /* OLED 分项开关：1=显示 JY61P 姿态与加速度，0=不显示 */
 #define CANE_ENABLE_BUZZER          0               /* 1=开启主板无源蜂鸣器三级报警 (GPIO14->BP), 0=关闭静音 */
 #define CANE_CONFIG_JY61P_ONCE      0               /* 1=上电执行一次改 115200/100Hz 并写 Flash；已生效务必保持 0 */
 #define CANE_ALERT_SELFTEST_MS      150U            /* 开机蜂鸣器自检时长 (ms)：上电“滴”一声确认 IO14->BP 接线正常，0=关闭 */
+#define CANE_ENABLE_GAIT_MODEL      1               /* 1=开启 Hi3861 端侧随机森林步态门控与抗晃动计步, 0=关闭 */
+#define CANE_GAIT_THRESHOLD         0.70f           /* 判定向前走的概率阈值（实测可微调 0.65f~0.80f） */
 
 /* ==================== 2. 板载 OLED 驱动声明与跨线程共享状态 ==================== */
 #if CANE_ENABLE_OLED_SHOW
@@ -94,6 +97,9 @@ static osMutexId_t s_disp_mutex = NULL;             /* 保护 s_disp_snap 读写
 /* 跨线程共享的 Wi-Fi 状态标志（volatile 防止编译器缓存到寄存器导致线程间不可见） */
 static volatile int s_wifi_ready = 0;               /* 1=已拿到 DHCP IP 且 UDP 套接字就绪 */
 static volatile uint32_t s_udp_fail_streak = 0U;    /* 主线程统计的连续 UDP 发送失败次数，超限通知 Wi-Fi 线程重连 */
+#if CANE_ENABLE_GAIT_MODEL
+static GaitStepTracker s_gait_tracker;              /* 静态 BSS 分配 (~1.3KB)，不占用主线程栈 */
+#endif
 
 /* ==================== 3. 可选：JY61P 一次性提速脚本（默认关闭） ==================== */
 #if CANE_CONFIG_JY61P_ONCE
@@ -133,6 +139,26 @@ static int cane_append_radar_angle_json(char *json_buf, size_t buf_size, int bas
     }
     return (base_len - 1) + extra;                  /* 返回追加后的总字节数 */
 }
+
+#if CANE_ENABLE_GAIT_MODEL
+/* 在契约 02 JSON 末尾 '}' 前安全追加端侧步态门控与累计步数 ,"mv":<0|1>,"mvp":<0.00>,"steps":<u32> */
+static int cane_append_gait_json(char *json_buf, size_t buf_size, int base_len,
+                                 uint8_t mv, float mvp, uint32_t steps) {
+    if (json_buf == NULL || base_len <= 1 || (size_t)base_len >= buf_size || json_buf[base_len - 1] != '}') {
+        return base_len;
+    }
+    const size_t remain = buf_size - (size_t)(base_len - 1);
+    const int extra = snprintf(&json_buf[base_len - 1], remain,
+                               ",\"mv\":%u,\"mvp\":%.2f,\"steps\":%u}",
+                               (unsigned int)mv, (double)mvp, (unsigned int)steps);
+    if (extra < 0 || (size_t)extra >= remain) {
+        json_buf[base_len - 1] = '}';
+        json_buf[base_len] = '\0';
+        return base_len;
+    }
+    return (base_len - 1) + extra;
+}
+#endif
 
 /* ==================== 4. 后台低优先级线程 B：Wi-Fi 自动连接与断线重连守护 ==================== */
 static void cane_wifi_task(void *arg) {
@@ -361,6 +387,9 @@ static void cane_main_task(void *arg) {
     memset(&pkt, 0, sizeof(pkt));
     pkt.dist_cm = PATHGUARD_RADAR_NO_TARGET_CM;
     pkt.radar_state = 0U;
+#if CANE_ENABLE_GAIT_MODEL
+    gait_tracker_init(&s_gait_tracker, CANE_GAIT_THRESHOLD);
+#endif
 
     uint8_t rx_buf[64];                             /* UART2 单次读取临时缓冲 */
     char json_buf[256];                             /* 契约 JSON 序列化缓冲（典型包长约 130 字节） */
@@ -433,11 +462,29 @@ static void cane_main_task(void *arg) {
             pkt.yaw_deg = 0.0f;
         }
 
-        /* 4. 递增包序号、打上时间戳、序列化为契约 02 JSON 并追加雷达水平角度 ,"ang":<deg> */
+#if CANE_ENABLE_GAIT_MODEL
+        /* 3.5 端侧 50Hz 步态门控与抗晃动累计计步（每 10 帧推理一次浅层随机森林，耗时 <0.5ms） */
+        if (pkt.has_imu == 1U) {
+            gait_tracker_push_50hz(&s_gait_tracker,
+                                   pkt.ax_g, pkt.ay_g, pkt.az_g,
+                                   pkt.gz_deg_s, pkt.roll_deg, pkt.pitch_deg,
+                                   now_ms);
+        } else {
+            gait_tracker_on_timeout(&s_gait_tracker);
+        }
+#endif
+
+        /* 4. 递增包序号、打上时间戳、序列化为契约 02 JSON 并追加雷达角度与端侧步态字段 */
         pkt.seq++;
         pkt.ts_ms = now_ms;
         const int base_json_len = cane_packet_to_json(&pkt, json_buf, sizeof(json_buf));
-        const int json_len = cane_append_radar_angle_json(json_buf, sizeof(json_buf), base_json_len, radar_ang_deg);
+        const int ang_json_len = cane_append_radar_angle_json(json_buf, sizeof(json_buf), base_json_len, radar_ang_deg);
+#if CANE_ENABLE_GAIT_MODEL
+        const int json_len = cane_append_gait_json(json_buf, sizeof(json_buf), ang_json_len,
+                                                   s_gait_tracker.mv, s_gait_tracker.mvp, s_gait_tracker.total_steps);
+#else
+        const int json_len = ang_json_len;
+#endif
 
         /* 5. 若 Wi-Fi 守护线程已报告联网就绪，则立即经 UDP 8888 发出本帧 JSON */
         const int wifi_now = s_wifi_ready;
