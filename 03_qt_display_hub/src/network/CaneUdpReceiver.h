@@ -6,7 +6,7 @@
 #include <QObject>
 #include <QUdpSocket>
 #include <QTimer>
-#include "pathguard/core_types.h"
+#include "pathguard/board_gait.h"
 
 namespace pathguard {
 class CaneUdpReceiver : public QObject {
@@ -29,7 +29,8 @@ public slots:
 signals:
     void canePacketReceived(bool hasImu,
                             const pathguard::ImuSample& imu,
-                            const pathguard::RadarSample& radar);
+                            const pathguard::RadarSample& radar,
+                            const pathguard::BoardGaitPacket& gait);
     void onlineChanged(bool online);
 
 private slots:

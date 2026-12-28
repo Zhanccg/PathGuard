@@ -13,6 +13,7 @@
 #include <vector>
 #include <memory>
 #include "pathguard/core_interfaces.h"
+#include "pathguard/board_gait.h"
 #include "gait/GaitInferencer.h"
 
 namespace pathguard {
@@ -26,6 +27,8 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(bool androidOnline READ androidOnline NOTIFY statusChanged)
     Q_PROPERTY(QString imuSourceMode READ imuSourceMode NOTIFY statusChanged)
     Q_PROPERTY(bool gaitModelActive READ gaitModelActive NOTIFY statusChanged)
+    Q_PROPERTY(bool boardGaitActive READ boardGaitActive NOTIFY statusChanged)
+    Q_PROPERTY(double lastStepLengthM READ lastStepLengthM NOTIFY poseChanged)
     Q_PROPERTY(double canePacketRateHz READ canePacketRateHz NOTIFY caneTelemetryChanged)
     Q_PROPERTY(double caneThroughputKBps READ caneThroughputKBps NOTIFY caneTelemetryChanged)
     Q_PROPERTY(double caneLossRate READ caneLossRate NOTIFY caneTelemetryChanged)
@@ -72,6 +75,8 @@ public:
     bool androidOnline() const { return android_online_; }
     QString imuSourceMode() const { return imu_source_mode_; }
     bool gaitModelActive() const { return gait_model_active_; }
+    bool boardGaitActive() const { return board_gait_active_; }
+    double lastStepLengthM() const { return last_step_length_m_; }
     double canePacketRateHz() const;
     double caneThroughputKBps() const;
     double caneLossRate() const;
@@ -132,7 +137,8 @@ signals:
 private slots:
     void onCanePacket(bool hasImu,
                       const pathguard::ImuSample& imu,
-                      const pathguard::RadarSample& radar);
+                      const pathguard::RadarSample& radar,
+                      const pathguard::BoardGaitPacket& gait);
     void onPhoneImu(const pathguard::ImuSample& imu);
     void onAndroidCmd(const QString& action, const QJsonObject& payload);
     void onCaneOnlineChanged(bool online);
@@ -148,7 +154,9 @@ private:
 
     void processSensor(const ImuSample& imu,
                        const RadarSample& radar,
-                       bool allowReplan);
+                       bool allowReplan,
+                       const BoardGaitPacket& board = {});
+    void setBoardGaitActive(bool active);
     void rebuildPlannedPath();
     void rebuildTempObstacleList();
     void addTempObstacle(double x, double y, uint64_t nowMs);
@@ -190,6 +198,9 @@ private:
     bool step_detected_{false};
     bool map_clamped_{false};
     bool gait_model_active_{false};
+    bool board_gait_active_{false};
+    BoardGaitTracker board_tracker_;
+    double last_step_length_m_{0.0};
     bool has_radar_mount_override_{false};
     RadarMountMode radar_mount_override_{RadarMountMode::IndependentUnaligned};
     int alert_level_{0}; // 0安全 /1注意 /2绕行重规划 /3紧急停步

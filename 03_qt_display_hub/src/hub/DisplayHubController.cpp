@@ -470,6 +470,8 @@ void DisplayHubController::applyCalibration(double xM, double yM,
                                             double yawRad) {
     // 同步重置成员 1 PDR 内部状态，使其以场景起点/校准点为基准
     if (gait_inferencer_) gait_inferencer_->reset();
+    board_tracker_.reset();
+    last_step_length_m_ = 0.0;
     loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
     pose_ = loc_engine_->currentPose();
     step_count_ = static_cast<int>(pose_.step_count);
@@ -481,11 +483,25 @@ void DisplayHubController::applyCalibration(double xM, double yM,
     map_clamped_ = false;
 }
 
+void DisplayHubController::setBoardGaitActive(bool active) {
+    if (active == board_gait_active_) return;
+    board_gait_active_ = active;
+    board_tracker_.reset();
+    gait_inferencer_->reset();
+    last_step_length_m_ = 0.0;
+    // Both model paths deliver confirmed events through updateWithGait.
+    cfg_.step_source = (active || gait_model_active_) ? StepInputSource::DeepLearningGait
+                                                      : StepInputSource::LegacyPeakDetector;
+    loc_engine_->updateConfig(cfg_);
+    emit statusChanged();
+}
+
 // ---------------- 契约 03：4 步传感器流水线 ----------------
 
 void DisplayHubController::processSensor(const ImuSample& imu,
                                          const RadarSample& radar,
-                                         bool allowReplan) {
+                                         bool allowReplan,
+                                         const BoardGaitPacket& board) {
     const uint64_t nowMs =
         static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
 
@@ -494,10 +510,16 @@ void DisplayHubController::processSensor(const ImuSample& imu,
 
     // Step 2: 融合定位 + 雷达转临时障碍判别
     LocalizationOutput loc;
-    if (gait_model_active_ && gait_inferencer_ && gait_inferencer_->isReady()) {
+    if (board_gait_active_ || gait_model_active_) {
         GaitModelOutput gaitOut;
-        gait_inferencer_->processFrame(imu, gaitOut);
+        if (board_gait_active_) {
+            gaitOut = board_tracker_.update(static_cast<uint32_t>(imu.timestamp_ms), board,
+                                            gait_inferencer_->stepWeights());
+        } else {
+            gait_inferencer_->processFrame(imu, gaitOut);
+        }
         loc = loc_engine_->updateWithGait(imu, radar, gaitOut, *map_engine_);
+        if (loc.step_detected) last_step_length_m_ = gaitOut.estimated_step_length_m;
     } else {
         loc = loc_engine_->update(imu, radar, *map_engine_);
     }
@@ -993,7 +1015,8 @@ void DisplayHubController::onPhoneImu(const ImuSample& imu) {
 
 void DisplayHubController::onCanePacket(bool hasImu,
                                         const ImuSample& imu,
-                                        const RadarSample& radar) {
+                                        const RadarSample& radar,
+                                        const BoardGaitPacket& gait) {
     if (!cane_online_) {
         cane_online_ = true;
         emit statusChanged();
@@ -1017,7 +1040,11 @@ void DisplayHubController::onCanePacket(bool hasImu,
         last_imu_yaw_deg_ = use_imu.yaw_deg;
     }
 
-    processSensor(use_imu, radar, true);
+    // Lock to one counter per stream. A malformed packet must not start a second counter.
+    const bool phoneFallback = !hasImu && has_phone_imu_;
+    setBoardGaitActive(!phoneFallback && (gait.present || board_gait_active_));
+    if (!hasImu) board_tracker_.reset();
+    processSensor(use_imu, radar, true, gait);
     emit caneTelemetryChanged();
 }
 
@@ -1026,6 +1053,7 @@ void DisplayHubController::onCanePacket(bool hasImu,
 void DisplayHubController::onCaneOnlineChanged(bool online) {
     if (cane_online_ == online) return;
     cane_online_ = online;
+    if (!online) setBoardGaitActive(false);
 
     if (!cane_online_ && android_online_ && has_phone_imu_) {
         imu_source_mode_ = QStringLiteral("phone");

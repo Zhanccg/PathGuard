@@ -10,6 +10,27 @@ namespace pathguard {
 
 namespace {
 
+BoardGaitPacket parseBoardGait(const QJsonObject& o, bool hasImu) {
+    BoardGaitPacket gait;
+    gait.present = o.contains("step_ts") || o.contains("step_span");
+    if (!gait.present || !hasImu) return gait;
+    const auto readU32 = [&](const char* key, uint32_t& value) {
+        const double x = o.value(key).toDouble(-1);
+        if (x < 0 || x > UINT32_MAX || std::floor(x) != x) return false;
+        value = static_cast<uint32_t>(x);
+        return true;
+    };
+    uint32_t ts;
+    const int moving = o.value("mv").toInt(-1);
+    gait.moving = moving == 1;
+    gait.probability = o.value("mvp").toDouble(-1);
+    gait.span_g = o.value("step_span").toDouble(-1);
+    gait.valid = (moving == 0 || moving == 1) &&
+                 gait.probability >= 0 && gait.probability <= 1 && gait.span_g >= 0 &&
+                 readU32("ts", ts) && readU32("steps", gait.steps) && readU32("step_ts", gait.step_ms);
+    return gait;
+}
+
 void fillQuaternionFromEuler(ImuSample& imu) {
     const double half_roll = DegToRad(imu.roll_deg) * 0.5;
     const double half_pitch = DegToRad(imu.pitch_deg) * 0.5;
@@ -182,7 +203,7 @@ void CaneUdpReceiver::onReadyRead() {
             radar.azimuth_deg = std::clamp(ang, -28.0, 28.0);
         }
 
-        emit canePacketReceived(hasImu, imu, radar);
+        emit canePacketReceived(hasImu, imu, radar, parseBoardGait(o, hasImu));
     }
 }
 
@@ -220,7 +241,7 @@ void CaneUdpReceiver::onSimTick() {
     last_rx_ms_ = QDateTime::currentMSecsSinceEpoch();
     recordPacketStats(160, last_rx_ms_);
     setOnline(true);
-    emit canePacketReceived(true, imu, radar);
+    emit canePacketReceived(true, imu, radar, BoardGaitPacket{});
 }
 
 }  // namespace pathguard

@@ -176,7 +176,7 @@ Window {
                     }
                     Text { text: "IMU: " + imuSourceText(hub.imuSourceMode); color: textColor; font.pixelSize: 13 }
                     Text {
-                        text: "步态: " + (hub.gaitModelActive ? "ONNX 深度学习" : "波峰基线")
+                        text: "步态: " + (hub.boardGaitActive ? "Hi3861 计步" : (hub.gaitModelActive ? "ONNX 深度学习" : "波峰基线"))
                         color: textColor
                         font.pixelSize: 13
                     }

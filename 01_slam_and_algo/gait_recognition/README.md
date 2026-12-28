@@ -48,3 +48,32 @@ D:\match\anaconda\envs\agent_cv\python.exe scripts\realtime_bridge_demo.py --mod
 | `start_stop` | 走走停停 | 50 次 | 走 3~5 步停 2 秒循环，检验边界灵敏度 |
 
 > **数据诚信原则**：`--synthetic-sanity` 仅用于验证算法与训练管线零故障；最终参赛答辩表格、混淆矩阵与部署权重**必须**使用 4 名队员真实 JY61P 数据运行 `--data-dir data\raw` 重新生成。
+
+## 四、腰部 JY61P 步长预测与个人标定
+
+Qt 收到新版 Hi3861 UDP 数据后，优先采用开发板的计步结果，不再叠加 PC 计步。板端只区分行进与未行进。Qt 用 `mv` 判断行进状态，`mvp` 作为置信度，按 `steps` 的变化识别新步，用 `step_ts`（毫秒）计算步频，用 `step_span`（g）计算 Weinberg 步长，并结合行走先验预测单步距离。该路径无需 ONNX Runtime。大屏显示最近一次预测的步长，PDR 用该值更新位置。
+
+首次连接、重新校准和断线重连时只记录计数基准。重复包不推进，若计数一次增加多步，只处理有时间与峰谷差的最新一步。板端若将原地动作误判为有效步，仍会产生虚假位移，需单独验证误计步率。
+
+旧固件可回退到 PC 步态模型或传统波峰计步。Python 回放脚本测试 PC 步态模型，从原始 IMU 窗口提取峰谷差。两种模型路径都将前进步长限制在 0.20～0.95 米，首步和暂停后不使用上一段步频。板端峰谷差经过平滑，和 PC 窗口特征有差异。个人标定后还需在实际使用的设备上复测累计距离。
+
+默认系数是经验初值。无需修改 ONNX 文件。按以下步骤标定一个人的参数。
+
+1. JY61P 固定在腰部，同一人分别正常走、慢走、小步直行，每种速度建议重复几趟。每趟一个原始 CSV，使用不同的 `session_id`。起步前和结束后各静止 2 秒，保持本趟的动作标签，按视频核对每次落脚对应一个 `step_marker=1`。测量实际起止距离，剔除转弯和断流的记录。
+2. 在 `data/distances.csv` 写入清单，路径相对于清单文件。下面仅示范格式，文件名和距离换成实测值。
+
+```csv
+csv_path,distance_m
+raw/S01_walk_01.csv,10.00
+raw/S01_slow_walk_02.csv,8.20
+raw/S01_short_step_03.csv,6.10
+```
+
+3. 在 `gait_recognition` 目录执行。训练会更新指定目录的 `step_length.json`，不同人请用独立模型目录。Python 和 Qt 从 `model_meta.json` 同目录读取标定文件，缺失时使用默认系数。Qt 用 `PATHGUARD_GAIT_META` 指定元数据文件路径。若还要运行 PC 的 ONNX 步态模型，启用 ONNX Runtime 并将 `PATHGUARD_GAIT_MODEL` 指向对应模型。
+
+```powershell
+python scripts/train_step_length.py --manifest data/distances.csv --model-dir outputs/real_jy61p_exp/exported_v5
+python scripts/realtime_bridge_demo.py --model-dir outputs/real_jy61p_exp/exported_v5 --use-onnx --csv data/raw/S01_walk_test.csv
+```
+
+每趟用实测距离除以人工核对的步数得到平均步长，按整趟平均特征进行正则化线性回归。两趟及以上时，`default_session_mae_m` 和 `held_out_session_mae_m` 分别为默认参数和逐趟留出标定后的平均步长绝对误差（米）。这些指标依赖人工落脚标注。请另留未参与标定的路段回放，将 `estimated_distance_m` 与实测距离比较，单独检查漏步、误计和累计误差。

@@ -22,6 +22,7 @@ from .constants import DEFAULT_STEP_LENGTH_BY_ACTIVITY, ID_TO_ACTIVITY
 from .jy61p_protocol import ImuFrame
 from .models import create_model
 from .preprocessing import CausalImuPreprocessor
+from .step_length import DEFAULT_WEIGHTS, load_weights, predict_length, step_features
 
 
 @dataclass
@@ -37,6 +38,7 @@ class OnlineInferenceConfig:
     max_gap_ms: float = 200.0
     reboot_jump_ms: float = 100.0
     suppress_step_activities: tuple = ("stop", "shake")
+    step_length_weights: tuple = DEFAULT_WEIGHTS
 
 
 class OnlineGaitEngine:
@@ -70,6 +72,7 @@ class OnlineGaitEngine:
         self._frames_since_update: int = cfg.update_stride_frames - 1
         self.total_steps: int = 0
         self._last_step_ts_ms: float = -1e12
+        self._last_forward_ms = -1e12
         self.stream_status: str = "warming_up"
         self.nav_paused: bool = True
         self.discontinuity_count: int = 0
@@ -107,6 +110,7 @@ class OnlineGaitEngine:
             causal_lowpass_hz=float(meta.get("causal_lowpass_hz", 18.0)),
             max_gap_ms=float(meta.get("max_interp_gap_ms", 200.0)),
             reboot_jump_ms=float(meta.get("reboot_jump_ms", 100.0)),
+            step_length_weights=load_weights(root / "step_length.json"),
         )
 
         if use_onnx and (root / "gait_model.onnx").exists():
@@ -144,6 +148,7 @@ class OnlineGaitEngine:
         self._frames_since_update = self.cfg.update_stride_frames - 1
         self.total_steps = 0
         self._last_step_ts_ms = -1e12
+        self._last_forward_ms = -1e12
         self.stream_status = "warming_up"
         self.nav_paused = True
         self.discontinuity_count = 0
@@ -167,6 +172,7 @@ class OnlineGaitEngine:
         self._ts_buf.clear()
         self._frames_since_update = self.cfg.update_stride_frames - 1
         self._last_step_ts_ms = -1e12  # ensures post-reboot ts=0ms isn't blocked by pre-reboot ts!
+        self._last_forward_ms = -1e12
         self.stream_status = f"{reason}_re_warming"
         self.nav_paused = True
         self.discontinuity_count += 1
@@ -213,6 +219,14 @@ class OnlineGaitEngine:
             self.total_steps += 1
             self._last_step_ts_ms = now_ms
 
+        length_m = 0.0
+        if not DEFAULT_STEP_LENGTH_BY_ACTIVITY.get(activity):
+            self._last_forward_ms = -1e12
+        elif step_event:
+            features = step_features(x, activity, now_ms - self._last_forward_ms, self.cfg.target_hz)
+            length_m = predict_length(features, self.cfg.step_length_weights)
+            self._last_forward_ms = now_ms
+
         self.stream_status = "ok"
         self.nav_paused = False
         latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -223,7 +237,7 @@ class OnlineGaitEngine:
             "total_steps": self.total_steps,
             "confidence": round(confidence, 4),
             "step_prob": round(step_prob, 4),
-            "estimated_step_length_m": DEFAULT_STEP_LENGTH_BY_ACTIVITY.get(activity, 0.60),
+            "estimated_step_length_m": round(length_m, 5),
             "stream_status": self.stream_status,
             "nav_paused": self.nav_paused,
             "latency_ms": round(latency_ms, 3),
@@ -259,15 +273,16 @@ class OnlineGaitEngine:
 def build_step_navigation_instruction(
     turn_angle_deg: float,
     segment_distance_m: float,
-    step_length_m: float = 0.60,
+    step_length_m: Optional[float] = None,
     activity: str = "walk",
 ) -> Dict:
     """Convert A* path segment (angle & distance) + personal step length into structured step guidance."""
-    eff_step = step_length_m if step_length_m > 0.15 else DEFAULT_STEP_LENGTH_BY_ACTIVITY.get(activity, 0.60)
-    if eff_step <= 0.0:
-        eff_step = 0.60
-    eff_step = max(0.25, min(1.00, eff_step))
-    est_steps = max(1, int(round(segment_distance_m / eff_step))) if segment_distance_m >= 0.25 else 0
+    prior = DEFAULT_STEP_LENGTH_BY_ACTIVITY.get(activity, 0.0)
+    length = prior if step_length_m is None else step_length_m
+    eff_step = min(0.95, max(0.20, length)) if prior and length > 0 and math.isfinite(length) else 0.0
+    est_steps = 0
+    if eff_step and segment_distance_m >= 0.25:
+        est_steps = max(1, int(round(segment_distance_m / eff_step)))
 
     if abs(turn_angle_deg) <= 15.0:
         direction = "straight"

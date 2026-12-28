@@ -69,6 +69,13 @@ if(PATHGUARD_WITH_ONNX AND EXISTS "${ONNXRUNTIME_ROOT}/include/onnxruntime_cxx_a
         target_compile_definitions(PathGuardHub PRIVATE PATHGUARD_HAS_ONNXRUNTIME=1)
         target_include_directories(PathGuardHub PRIVATE "${ONNXRUNTIME_ROOT}/include")
         target_link_libraries(PathGuardHub PRIVATE "${ONNXRUNTIME_LIB}")
+        # Avoid loading an older Windows system runtime with an incompatible API.
+        if(WIN32 AND EXISTS "${ONNXRUNTIME_ROOT}/lib/onnxruntime.dll")
+            add_custom_command(TARGET PathGuardHub POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${ONNXRUNTIME_ROOT}/lib/onnxruntime.dll" "$<TARGET_FILE_DIR:PathGuardHub>"
+                VERBATIM)
+        endif()
         set_target_properties(PathGuardHub PROPERTIES
             BUILD_RPATH "${ONNXRUNTIME_ROOT}/lib"
             INSTALL_RPATH "${ONNXRUNTIME_ROOT}/lib"

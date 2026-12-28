@@ -1,6 +1,6 @@
 #pragma once
 #include <QString>
-#include "pathguard/core_types.h"
+#include "pathguard/step_length.h"
 
 namespace pathguard {
 
@@ -11,6 +11,7 @@ public:
 
     bool load(const QString& modelPath, const QString& metaPath);
     bool isReady() const { return ready_; }
+    StepLengthWeights stepWeights() const;
     void reset();
 
     // Feed one raw IMU frame; fills current gait model output state.

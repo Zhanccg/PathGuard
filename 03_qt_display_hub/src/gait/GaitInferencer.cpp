@@ -1,6 +1,9 @@
 #include "gait/GaitInferencer.h"
+#include "pathguard/step_length.h"
 
 #include <QFile>
+#include <QFileInfo>
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -131,17 +134,20 @@ std::array<double, 6> alignSample(const std::array<double, 6>& raw6,
     return out;
 }
 
-double defaultStepLengthForActivity(GaitActivity a) {
-    switch (a) {
-        case GaitActivity::Walk: return 0.62;
-        case GaitActivity::SlowWalk: return 0.48;
-        case GaitActivity::ShortStep: return 0.34;
-        case GaitActivity::Turn: return 0.0;
-        case GaitActivity::Stop: return 0.0;
-        case GaitActivity::Shake: return 0.0;
-        case GaitActivity::StartStop: return 0.50;
-        default: return 0.0;
+StepLengthWeights loadStepWeights(const QString& metaPath) {
+    QFile file(QFileInfo(metaPath).absolutePath() + "/step_length.json");
+    if (!file.exists()) return kDefaultStepWeights;
+    if (file.open(QIODevice::ReadOnly)) {
+        const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+        const auto w = obj.value("weights").toArray();
+        if (obj.value("type").toString() == "waist_step_v1" && w.size() == 3) {
+            const StepLengthWeights weights{w[0].toDouble(3), w[1].toDouble(3), w[2].toDouble(3)};
+            if (std::all_of(weights.begin(), weights.end(), [](double v) { return std::abs(v) <= 2; }))
+                return weights;
+        }
     }
+    qWarning() << "Invalid step length calibration, using defaults" << file.fileName();
+    return kDefaultStepWeights;
 }
 
 }  // namespace
@@ -177,6 +183,8 @@ struct GaitInferencer::Impl {
     int frames_since_update{0};
     uint32_t total_steps{0};
     double last_step_ts_ms{-1e12};
+    double last_forward_ms{-1e12};
+    StepLengthWeights step_weights{kDefaultStepWeights};
     bool stream_valid{false};
     GaitModelOutput last_output{};
 
@@ -201,6 +209,7 @@ struct GaitInferencer::Impl {
         ts_buf.clear();
         frames_since_update = stride_len - 1;
         last_step_ts_ms = -1e12;
+        last_forward_ms = -1e12;
         stream_valid = false;
     }
 
@@ -309,7 +318,13 @@ struct GaitInferencer::Impl {
         out.model_total_steps = total_steps;
         out.confidence = confidence;
         out.step_prob = step_prob;
-        out.estimated_step_length_m = defaultStepLengthForActivity(activity);
+        if (stepLengthPrior(activity) == 0.0) {
+            last_forward_ms = -1e12;
+        } else if (step_event) {
+            out.estimated_step_length_m = predictStepLength(
+                feat_buf, activity, now_ms - last_forward_ms, target_hz, step_weights);
+            last_forward_ms = now_ms;
+        }
         out.stream_valid = true;
         stream_valid = true;
         last_output = out;
@@ -377,6 +392,7 @@ struct GaitInferencer::Impl {
 
     bool load(const QString& modelPath, const QString& metaPath) {
         loadMeta(metaPath);
+        step_weights = loadStepWeights(metaPath);
         resetAll();
 #ifdef PATHGUARD_HAS_ONNXRUNTIME
         QFile modelFile(modelPath);
@@ -387,9 +403,11 @@ struct GaitInferencer::Impl {
             opts.SetIntraOpNumThreads(1);
             opts.SetInterOpNumThreads(1);
             opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session>(*env,
-                                                     modelPath.toUtf8().constData(),
-                                                     opts);
+#ifdef _WIN32
+            session = std::make_unique<Ort::Session>(*env, modelPath.toStdWString().c_str(), opts);
+#else
+            session = std::make_unique<Ort::Session>(*env, modelPath.toUtf8().constData(), opts);
+#endif
             mem_info = std::make_unique<Ort::MemoryInfo>(
                 Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault));
             return true;
@@ -473,7 +491,8 @@ struct GaitInferencer::Impl {
             const auto aligned = alignSample(raw_i, quat_i, use_gravity_alignment);
             GaitModelOutput tmp;
             if (pushSample(next_grid_ts, aligned, tmp)) {
-                out = tmp;
+                // An interpolated batch can contain a step followed by an idle window.
+                if (!out.step_event || tmp.step_event) out = tmp;
                 inferred = true;
             }
             next_grid_ts += dt_ms;
@@ -486,6 +505,7 @@ struct GaitInferencer::Impl {
             if (stream_valid && last_output.stream_valid) {
                 out = last_output;
                 out.step_event = false;
+                out.estimated_step_length_m = 0.0;
             } else {
                 out.activity = GaitActivity::Unknown;
                 out.stream_valid = false;
@@ -510,6 +530,10 @@ bool GaitInferencer::load(const QString& modelPath, const QString& metaPath) {
 
 void GaitInferencer::reset() {
     if (impl_) impl_->resetAll();
+}
+
+StepLengthWeights GaitInferencer::stepWeights() const {
+    return impl_ ? impl_->step_weights : kDefaultStepWeights;
 }
 
 bool GaitInferencer::processFrame(const ImuSample& imu, GaitModelOutput& out) {

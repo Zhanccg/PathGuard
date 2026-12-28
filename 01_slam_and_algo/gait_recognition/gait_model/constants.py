@@ -46,7 +46,7 @@ NEGATIVE_STEP_ACTIVITIES = ("stop", "shake")
 # Stepping classes (normal stepping cadence expected)
 STEPPING_ACTIVITIES = ("walk", "slow_walk", "short_step", "start_stop")
 
-# Default step-length priors (meters) per activity when personal XGBoost predictor is not yet trained.
+# Activity priors (meters) used by the waist IMU step-length regression.
 # NOTE: In-place "turn" permits pivot foot-step counting but MUST advance 0.0m forward translation.
 DEFAULT_STEP_LENGTH_BY_ACTIVITY: Dict[str, float] = {
     "walk": 0.62,

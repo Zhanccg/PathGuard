@@ -25,6 +25,10 @@ target_include_directories(pathguard_algo PUBLIC
 )
 
 enable_testing()
+add_executable(pathguard_step_length_tests tests/test_step_length.cpp)
+target_link_libraries(pathguard_step_length_tests PRIVATE pathguard_algo)
+add_test(NAME PathGuardStepLengthTests COMMAND pathguard_step_length_tests)
+
 add_executable(pathguard_algo_tests
     tests/test_algo_smoke.cpp
 )

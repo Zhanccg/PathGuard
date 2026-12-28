@@ -58,8 +58,8 @@ Rectangle {
             Text { text: "偏航角:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text { text: hub.yawDeg.toFixed(0) + "°"; color: root.textColor; font.pixelSize: root.bodyFontSize }
 
-            Text { text: "步数:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
-            Text { text: hub.stepCount.toString(); color: root.textColor; font.pixelSize: root.bodyFontSize }
+            Text { text: "步数/步长"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
+            Text { text: hub.stepCount + " / " + (hub.lastStepLengthM > 0 ? hub.lastStepLengthM.toFixed(2) + " m" : "—"); color: root.textColor; font.pixelSize: root.bodyFontSize }
 
             Text { text: "IMU 源:"; color: root.textLabelColor; font.pixelSize: root.bodyFontSize; Layout.preferredWidth: Math.round(60 * root.hScale) }
             Text {

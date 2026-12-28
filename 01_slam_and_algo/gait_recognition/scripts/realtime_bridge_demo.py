@@ -31,11 +31,20 @@ def main() -> None:
     args = ap.parse_args()
 
     engine = OnlineGaitEngine.from_checkpoint_dir(args.model_dir, use_onnx=args.use_onnx)
-    nav_demo = build_step_navigation_instruction(args.demo_turn_deg, args.demo_seg_dist_m, step_length_m=0.60)
-    print("[Nav Step Guidance Example]", json.dumps(nav_demo, ensure_ascii=False))
+    distance_m = 0.0
+
+    def report(out):
+        nonlocal distance_m
+        length = out["estimated_step_length_m"]
+        if length > 0:
+            distance_m += length
+            out["guidance_example"] = build_step_navigation_instruction(
+                args.demo_turn_deg, args.demo_seg_dist_m, length, out["activity"])
+        out["estimated_distance_m"] = round(distance_m, 3)
+        print(json.dumps(out, ensure_ascii=False), flush=True)
 
     if args.csv:
-        df = pd.read_csv(args.csv).sort_values("timestamp_ms")
+        df = pd.read_csv(args.csv)
         has_q_cols = all(c in df.columns for c in ("q0", "q1", "q2", "q3"))
         updates = 0
         first_update_ts = None
@@ -61,7 +70,7 @@ def main() -> None:
                 if first_update_ts is None:
                     first_update_ts = float(out["timestamp_ms"])
                 if out["step_event"] or updates % 15 == 0:
-                    print(json.dumps(out, ensure_ascii=False))
+                    report(out)
 
         if "step_marker" in df.columns:
             step_ts = df.loc[df["step_marker"] > 0, "timestamp_ms"].to_numpy(dtype=float)
@@ -75,7 +84,8 @@ def main() -> None:
 
         print(
             f"[Replay Summary] raw_rows={len(df)}, updates={updates}, predicted_total_steps={engine.total_steps}, "
-            f"raw_gt_steps={raw_steps}, warmup_steps={warmup_steps}, active_gt_steps={active_steps}"
+            f"raw_gt_steps={raw_steps}, warmup_steps={warmup_steps}, active_gt_steps={active_steps}, "
+            f"estimated_distance_m={distance_m:.3f}"
         )
         return
 
@@ -89,7 +99,7 @@ def main() -> None:
             if fr is None:
                 continue
             for out in engine.push_frame_all(fr):
-                print(json.dumps(out, ensure_ascii=False), flush=True)
+                report(out)
     except KeyboardInterrupt:
         pass
     finally:
