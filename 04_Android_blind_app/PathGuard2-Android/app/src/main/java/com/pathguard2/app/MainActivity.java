@@ -355,6 +355,10 @@ public class MainActivity extends AppCompatActivity {
         updateAiUi();
 
         ws = new WsClient();
+        // 平板实际播报内容实时上报电脑端，供前端做语音字幕/播报日志展示
+        voice.setBroadcastReporter((text, source, priority) -> {
+            if (ws != null) ws.sendTtsReport(text, source, priority);
+        });
         attachCallbacks();
 
         imu = new ImuCollector(this);
@@ -794,7 +798,9 @@ public class MainActivity extends AppCompatActivity {
                 clearPendingAction();
             } else {
                 VoiceCommandParser.Command pc = VoiceCommandParser.parse(text, currentPoiNames());
-                if (VoiceCommandParser.CONFIRM.equals(pc.type)) {
+                if (VoiceCommandParser.CONFIRM.equals(pc.type)
+                        || VoiceCommandParser.CANCEL.equals(pc.type)) {
+                    // 待确认期间再说“取消导航/确认”，都视为确认执行，避免二次确认死循环
                     String act = pendingAction;
                     clearPendingAction();
                     executePending(act);
@@ -830,7 +836,8 @@ public class MainActivity extends AppCompatActivity {
                 reportStatus();
                 break;
             case VoiceCommandParser.CANCEL:
-                onCancelRequested();
+                // 语音明确说“取消导航”直接结束，不再二次确认；仅误触按钮才需要确认
+                performCancelNavigation();
                 break;
             case VoiceCommandParser.CALIBRATE:
                 requestCalibrate();
@@ -1135,7 +1142,7 @@ public class MainActivity extends AppCompatActivity {
         pendingAction = "cancel_nav";
         pendingAt = System.currentTimeMillis();
         btnCancel.setText("再点确认");
-        reply("确定要取消导航吗？再点一次取消导航按钮，或者说确认取消。");
+        reply("确定要取消导航吗？再点一次取消按钮，或者说确认。");
         uiHandler.postDelayed(() -> {
             if ("cancel_nav".equals(pendingAction) && System.currentTimeMillis() - pendingAt >= AppConfig.CONFIRM_TIMEOUT_MS) {
                 clearPendingAction();
@@ -1156,6 +1163,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void performCancelNavigation() {
         clearPendingAction();
+        boolean active = demoMode || planWaiting || "navigating".equals(lastNavStatus)
+                || "replanning".equals(lastNavStatus) || "blocked".equals(lastNavStatus);
+        if (!active) {
+            reply("当前没有进行中的导航");
+            return;
+        }
         cancelPendingPlan();
         if (demoMode) {
             localSim.stop();
@@ -1609,6 +1622,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isDeviceControlCommand(VoiceCommandParser.Command c) {
         if (c == null) return false;
         switch (c.type) {
+            case VoiceCommandParser.CANCEL:
             case VoiceCommandParser.CONFIRM:
             case VoiceCommandParser.DENY:
             case VoiceCommandParser.HELP:
@@ -1782,8 +1796,8 @@ public class MainActivity extends AppCompatActivity {
                 reply("当前系统不支持暂停导航，可以说“取消导航”来结束带路。");
                 return "pause_navigation → 回复不支持暂停";
             case "cancel_navigation":
-                onCancelRequested();
-                return "cancel_navigation → onCancelRequested（需确认）";
+                performCancelNavigation();
+                return "cancel_navigation → 直接结束导航";
             case "reject":
                 return applyLocalReject(p, rawText);
             default:
@@ -2028,8 +2042,8 @@ public class MainActivity extends AppCompatActivity {
                 + (hasCurrentMap && mapInfo != null ? (mapInfo.widthPx + "×" + mapInfo.heightPx) : "未收到"));
         tvBackendNav.setText("导航状态：" + (lastNavStatus == null || lastNavStatus.isEmpty() ? "—（等待 nav_state）" : lastNavStatus)
                 + " · 目标：" + (goalName == null || goalName.isEmpty() ? "—" : goalName) + "\n"
-                + "剩余距离：" + fmt1(remainDist) + " 米 · 障碍：" + fmt1(obstacleDist)
-                + " 米 · 预警等级：" + alertLevel + (dataStale ? " · 数据中断" : ""));
+                + "剩余距离：" + fmt1(remainDist) + " 米 · 障碍：" + fmtObstacle()
+                + " · 预警等级：" + alertLevel + (dataStale ? " · 数据中断" : ""));
         tvBackendPois.setText("可选地点：" + ((pois == null || pois.isEmpty()) ? "—（未收到 scene_meta）" : poiNamesShort()));
     }
 
@@ -2457,7 +2471,9 @@ public class MainActivity extends AppCompatActivity {
             tvGoal.setText(dataStale ? "数据中断" : "");
         }
 
-        tvObstacleVal.setText(hasNav ? String.format(Locale.US, "%.1f", obstacleDist) : "--");
+        boolean noObstacle = hasNav && obstacleDist >= 9.99; // Qt Hub 无障碍哨兵 999.0 / 9.99
+        tvObstacleVal.setText(!hasNav || noObstacle ? "--" : String.format(Locale.US, "%.1f", obstacleDist));
+        tvObstacleUnit.setText(noObstacle ? "" : "米");
         boolean danger = hasNav && alertLevel >= 2;
         int dangerColor = Color.parseColor("#B3261E");
         int normalColor = Color.parseColor("#5A6470");
@@ -2472,7 +2488,12 @@ public class MainActivity extends AppCompatActivity {
         updateBlindStatus();
     }
 
+    private String fmtObstacle() {
+        return obstacleDist >= 9.99 ? "无障碍" : fmt1(obstacleDist) + " 米";
+    }
+
     private String alertText() {
+        if (alertLevel == 0 && obstacleDist >= 9.99) return "无障碍";
         if (alertLevel >= 3) return "危险";
         if (alertLevel == 2) return "接近";
         if (alertLevel == 1) return "注意";

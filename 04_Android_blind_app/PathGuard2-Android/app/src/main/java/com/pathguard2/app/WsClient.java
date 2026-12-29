@@ -252,6 +252,18 @@ public class WsClient {
         }
     }
 
+    /** 上行扩展：平板实际 TTS 播报文本，实时同步给电脑端前端展示 */
+    public void sendTtsReport(String text, String source, String priority) {
+        if (!connected || ws == null || text == null || text.isEmpty()) return;
+        try {
+            String frame = Protocol.ttsReportFrame(
+                    System.currentTimeMillis(), text, source, priority).toString();
+            ws.send(frame);
+        } catch (JSONException e) {
+            Log.e(TAG, "发送语音播报回传失败：" + e.getMessage());
+        }
+    }
+
     public void close() {
         manualClosed = true;
         reconnectScheduled = false;

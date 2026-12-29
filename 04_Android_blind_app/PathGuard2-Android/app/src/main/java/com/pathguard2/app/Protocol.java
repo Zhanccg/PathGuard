@@ -205,4 +205,16 @@ public final class Protocol {
         frame.put("address", address == null ? "" : address);
         return frame;
     }
+
+    /** 上行扩展：平板实际播报文本实时上报，供电脑端前端展示语音字幕 */
+    public static JSONObject ttsReportFrame(long ts, String text,
+                                            String source, String priority) throws JSONException {
+        JSONObject frame = new JSONObject();
+        frame.put("type", "tts_report");
+        frame.put("ts", ts);
+        frame.put("text", text == null ? "" : text);
+        frame.put("source", source == null ? "ui" : source);
+        frame.put("priority", priority == null ? "normal" : priority);
+        return frame;
+    }
 }

@@ -32,6 +32,11 @@ public class VoiceHaptic {
         void onTtsUnavailable(String reason);
     }
 
+    /** 实际播报回调：把平板真正念出的文本实时上报给电脑端展示 */
+    public interface BroadcastReporter {
+        void onBroadcast(String text, String source, String priority);
+    }
+
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -41,8 +46,11 @@ public class VoiceHaptic {
     private boolean muted = false;
     private boolean unavailableNotified = false;
     private String pendingText = "";
+    private String pendingSource = "ui";
+    private String pendingPriority = "normal";
     private int reqSeq = 0;
     private Listener listener;
+    private BroadcastReporter broadcastReporter;
 
     private long lastEventId = -1L;
 
@@ -54,6 +62,10 @@ public class VoiceHaptic {
     public VoiceHaptic(Context context) {
         this.appContext = context.getApplicationContext();
         initVibrator();
+    }
+
+    public void setBroadcastReporter(BroadcastReporter reporter) {
+        this.broadcastReporter = reporter;
     }
 
     public void setListener(Listener l) {
@@ -159,6 +171,26 @@ public class VoiceHaptic {
         }
     }
 
+    private void setPending(String text, String source, String priority) {
+        pendingText = text;
+        pendingSource = source == null ? "ui" : source;
+        pendingPriority = priority == null ? "normal" : priority;
+    }
+
+    private void reportBroadcast(String text) {
+        String source = pendingSource;
+        String priority = pendingPriority;
+        pendingSource = "ui";
+        pendingPriority = "normal";
+        if (broadcastReporter != null) {
+            try {
+                broadcastReporter.onBroadcast(text, source, priority);
+            } catch (Exception e) {
+                Log.w(TAG, "播报上报失败：" + e.getMessage());
+            }
+        }
+    }
+
     private void flushPending() {
         if (pendingText == null || pendingText.isEmpty() || !ready || tts == null || speaking || muted) return;
         String text = pendingText;
@@ -175,6 +207,8 @@ public class VoiceHaptic {
             if (r == TextToSpeech.ERROR) {
                 setSpeaking(false);
                 Log.e(TAG, "播报失败：TextToSpeech.speak 返回 ERROR");
+            } else {
+                reportBroadcast(text);
             }
         } catch (Exception e) {
             setSpeaking(false);
@@ -215,14 +249,17 @@ public class VoiceHaptic {
             if (muted) return;
             String text = ttsDirective.text == null ? "" : ttsDirective.text;
             if (text.isEmpty()) return;
-            if ("urgent".equals(ttsDirective.priority) && ready && speaking) {
-                pendingText = text;
+            String prio = ttsDirective.priority == null ? "normal" : ttsDirective.priority;
+            if ("urgent".equals(prio) && ready && speaking) {
+                setPending(text, "pc_tts", prio);
                 stopSpeakingAndFlush();
                 return;
             }
             if (!ready || speaking) {
-                pendingText = text;
+                setPending(text, "pc_tts", prio);
             } else {
+                pendingSource = "pc_tts";
+                pendingPriority = prio;
                 speakText(text);
             }
         }
@@ -231,21 +268,26 @@ public class VoiceHaptic {
     /** App 本地状态播报：urgent 可打断当前播报；非 urgent 在忙时直接丢弃，保证不积压。 */
     public void speakAuto(String text, boolean urgent) {
         if (text == null || text.isEmpty() || muted) return;
+        String prio = urgent ? "urgent" : "normal";
         if (urgent) {
             if (ready && speaking) {
-                pendingText = text;
+                setPending(text, "narrator", prio);
                 stopSpeakingAndFlush();
             } else if (!ready || speaking || !pendingText.isEmpty()) {
-                pendingText = text;
+                setPending(text, "narrator", prio);
             } else {
+                pendingSource = "narrator";
+                pendingPriority = prio;
                 speakText(text);
             }
         } else {
             if (speaking || !pendingText.isEmpty()) return;
             if (!ready) {
-                pendingText = text;
+                setPending(text, "narrator", prio);
                 return;
             }
+            pendingSource = "narrator";
+            pendingPriority = prio;
             speakText(text);
         }
     }
@@ -263,12 +305,14 @@ public class VoiceHaptic {
     public void speakReply(String text) {
         if (text == null || text.isEmpty() || muted) return;
         if (ready && speaking) {
-            pendingText = text;
+            setPending(text, "reply", "urgent");
             stopSpeakingAndFlush();
         } else if (!ready || speaking) {
-            pendingText = text;
+            setPending(text, "reply", "urgent");
         } else {
             pendingText = "";
+            pendingSource = "reply";
+            pendingPriority = "urgent";
             speakText(text);
         }
     }
