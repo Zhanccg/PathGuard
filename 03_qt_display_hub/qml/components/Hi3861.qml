@@ -12,7 +12,7 @@ Rectangle {
     property color textColor: "#E0E6F0"
     property color textLabelColor: "#8892B0"
 
-    readonly property real hScale: Math.max(0.5, Math.min(5.0, width / 330))
+    readonly property real hScale: Math.max(0.5, Math.min(5.0, width / 240))
     readonly property real vScale: Math.max(0.5, Math.min(5.0, height / 300))
     readonly property real uiScale: Math.min(hScale, vScale)
     readonly property int bodyFontSize: Math.max(8, Math.round(13 * uiScale))

@@ -33,7 +33,6 @@ qt_add_qml_module(PathGuardHub
         qml/components/GaitDecisionCard.qml
         qml/pages/MapPage.qml
         qml/pages/StatusPage.qml
-        qml/pages/RadarPage.qml
         qml/js/CoordTransform.js
 )
 

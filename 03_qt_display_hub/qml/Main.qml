@@ -22,8 +22,7 @@ Window {
 
     readonly property var pageTitles: [
         "地图导航",
-        "状态面板",
-        "毫米波雷达"
+        "状态面板"
     ]
     property int currentPage: 0
 
@@ -95,7 +94,6 @@ Window {
 
             Pages.MapPage {}
             Pages.StatusPage {}
-            Pages.RadarPage {}
         }
     }
 }
