@@ -51,7 +51,7 @@ D:\match\anaconda\envs\agent_cv\python.exe scripts\realtime_bridge_demo.py --mod
 
 ## 四、腰部 JY61P 步长预测与个人标定
 
-Qt 收到新版 Hi3861 UDP 数据后，优先采用开发板的计步结果，不再叠加 PC 计步。板端只区分行进与未行进。Qt 用 `mv` 判断行进状态，`mvp` 作为置信度，按 `steps` 的变化识别新步，用 `step_ts`（毫秒）计算步频，用 `step_span`（g）计算 Weinberg 步长，并结合行走先验预测单步距离。该路径无需 ONNX Runtime。大屏显示最近一次预测的步长，PDR 用该值更新位置。
+Qt 优先采用新版 Hi3861 UDP 的计步结果。Qt 用 `mv` 判断行进状态，`mvp` 作为置信度，按 `steps` 的变化识别新步，用 `step_ts`（毫秒）和 `step_span`（g）预测单步距离。大屏显示最近一次预测的步长，PDR 用该值更新位置。见下方 Hi3861 步长训练和标定。
 
 首次连接、重新校准和断线重连时只记录计数基准。重复包不推进，若计数一次增加多步，只处理有时间与峰谷差的最新一步。板端若将原地动作误判为有效步，仍会产生虚假位移，需单独验证误计步率。
 
@@ -77,3 +77,22 @@ python scripts/realtime_bridge_demo.py --model-dir outputs/real_jy61p_exp/export
 ```
 
 每趟用实测距离除以人工核对的步数得到平均步长，按整趟平均特征进行正则化线性回归。两趟及以上时，`default_session_mae_m` 和 `held_out_session_mae_m` 分别为默认参数和逐趟留出标定后的平均步长绝对误差（米）。这些指标依赖人工落脚标注。请另留未参与标定的路段回放，将 `estimated_distance_m` 与实测距离比较，单独检查漏步、误计和累计误差。
+
+## Hi3861 步长训练和标定
+
+板端计步使用独立的步长参数。PC 用 `step_span` 计算 Weinberg 特征，用相邻确认步的 `step_ts` 计算步频。默认公式允许更短的步长，并把每步的上限设为原公式在同一事件上的估计值。Qt 从收到的第一包建立计数基准。UDP 采集时，从静止状态开始记录，结束后再静止片刻。
+
+在项目根目录构建回放工具，然后在 `gait_recognition` 中运行审计。Windows 多配置构建的可执行文件位于 `build/board-step/Release`，单配置构建位于 `build/board-step`。
+
+```powershell
+cmake -S 01_slam_and_algo/core_algo_cpp -B build/board-step
+cmake --build build/board-step --config Release --target board_step_replay
+Set-Location 01_slam_and_algo/gait_recognition
+python scripts/train_board_step.py --manifest ../../02_hi3861_radar_cane/gait_binary_model_training/data/dataset_manifest.csv --replay ../../build/board-step/Release/board_step_replay.exe --out outputs/board-audit
+```
+
+采集脚本的 `--source udp` 会保留固件的 `seq`、`ts`、`mv`、`mvp`、`steps`、`step_ts` 和 `step_span`。旧的 50 Hz CSV 可以用同版固件 C 模型回放。把每趟 CSV 放在清单旁的 `raw` 目录下，填写与当前 `dataset_manifest.csv` 相同的字段，特别是实测米数 `true_distance_m` 和人工步数 `true_steps`。原地记录填零。每人每趟使用唯一场次编号。
+
+清单可加入 `role`。默认为 `fit`，另用 `test` 标记最终测试趟，用 `calibration` 标记短程个人标定趟。训练至少使用三趟真实距离完整、计数吻合、采集连续的 `fit` 记录。显式测试趟只用于评估。缺少显式测试趟时，数据足够则按人留出，单人数据按场次留出。报告中的厘米误差是每趟的平均步长误差。用整趟距离标签只能评估这一粒度。原地误步和估计距离见 `audit.csv` 与 `report.json`。
+
+启用 `--xgboost` 可以比较整趟平均步长，需要安装 `xgboost==2.1.4`。Qt 只加载可逐步运行的岭回归模型。添加 `--calibrate S01` 会用 S01 的 `calibration` 趟计算个人比例。审计输出目录生成 `board_step_length.json` 后，将其放在 Qt 的 `model_meta.json` 旁，或用环境变量 `PATHGUARD_BOARD_STEP_MODEL` 指向该文件后重启 Qt。建议每位使用者保留独立输出目录。缺少真实行走标注时工具输出审计结果，Qt 可继续使用默认公式。

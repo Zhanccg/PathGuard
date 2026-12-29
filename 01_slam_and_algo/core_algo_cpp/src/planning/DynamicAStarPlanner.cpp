@@ -293,8 +293,13 @@ public:
                                    double front_radar_horiz_dist_m) override {
         GuidanceOutput g{};
         const Point2M cur{current_pose.x_m, current_pose.y_m};
-        const size_t next = current_waypoints.size() < 2 ? 0 :
-                            findClosestSegmentIndex(cur, current_waypoints) + 1;
+        size_t next = current_waypoints.size() < 2 ? 0 :
+                      findClosestSegmentIndex(cur, current_waypoints) + 1;
+        // Connectors around a snapped grid cell can contribute several nearby points.
+        // The caller checks visibility before instructing the user toward this target.
+        while (next + 1 < current_waypoints.size() && distance(cur, current_waypoints[next]) <= 0.30) {
+            ++next;
+        }
         Point2M prev = cur;
         for (size_t i = next; i < current_waypoints.size(); ++i) {
             const auto& p = current_waypoints[i];
@@ -329,9 +334,13 @@ public:
             const Point2M& target = current_waypoints[next];
             const double dx = target.x_m - cur.x_m;
             const double dy = target.y_m - cur.y_m;
-            if (std::hypot(dx, dy) > 0.30) {
+            const double leg_dist = std::hypot(dx, dy);
+            if (leg_dist > 0.30) {
                 const double target_yaw = std::atan2(dy, dx);
                 const double yaw_err = WrapToPi(target_yaw - current_pose.walk_yaw_rad);
+                g.next_waypoint_index = next;
+                g.next_waypoint_dist_m = leg_dist;
+                g.next_heading_error_rad = yaw_err;
                 if (std::abs(yaw_err) > DegToRad(35.0)) {
                     g.alert_level = AlertLevel::Notice;
                     g.should_speak_now = true;

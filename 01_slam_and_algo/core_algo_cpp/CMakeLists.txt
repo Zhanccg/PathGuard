@@ -25,6 +25,10 @@ target_include_directories(pathguard_algo PUBLIC
 )
 
 enable_testing()
+add_executable(board_step_replay tools/board_step_replay.cpp)
+target_include_directories(board_step_replay PRIVATE
+    include "${CMAKE_CURRENT_SOURCE_DIR}/../../02_hi3861_radar_cane/include")
+
 add_executable(pathguard_step_length_tests tests/test_step_length.cpp)
 target_link_libraries(pathguard_step_length_tests PRIVATE pathguard_algo)
 add_test(NAME PathGuardStepLengthTests COMMAND pathguard_step_length_tests)

@@ -12,6 +12,7 @@
 #include <QList>
 #include <vector>
 #include <memory>
+#include <deque>
 #include "pathguard/core_interfaces.h"
 #include "pathguard/board_gait.h"
 #include "gait/GaitInferencer.h"
@@ -157,6 +158,7 @@ private:
                        bool allowReplan,
                        const BoardGaitPacket& board = {});
     void setBoardGaitActive(bool active);
+    void speakStepGuidance(const GuidanceOutput& guidance);
     void rebuildPlannedPath();
     void rebuildTempObstacleList();
     void addTempObstacle(double x, double y, uint64_t nowMs);
@@ -200,7 +202,11 @@ private:
     bool gait_model_active_{false};
     bool board_gait_active_{false};
     BoardGaitTracker board_tracker_;
+    BoardStepModel board_step_model_;
     double last_step_length_m_{0.0};
+    std::deque<double> recent_step_lengths_m_;
+    std::optional<size_t> spoken_waypoint_;
+    bool spoken_with_steps_{false};
     bool has_radar_mount_override_{false};
     RadarMountMode radar_mount_override_{RadarMountMode::IndependentUnaligned};
     int alert_level_{0}; // 0安全 /1注意 /2绕行重规划 /3紧急停步

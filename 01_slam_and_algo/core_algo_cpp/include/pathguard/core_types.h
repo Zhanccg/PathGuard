@@ -261,6 +261,9 @@ struct GuidanceOutput {
     bool is_urgent_tts{false};
     std::string tts_text;
     bool arrived_at_goal{false};
+    std::optional<size_t> next_waypoint_index;
+    double next_waypoint_dist_m{0.0};
+    double next_heading_error_rad{0.0};
 };
 
 struct NavPlanResult {

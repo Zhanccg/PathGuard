@@ -4,6 +4,7 @@
 
 #include <QBuffer>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -16,10 +17,34 @@
 #include <QVariantMap>
 #include <cmath>
 #include <cctype>
+#include <numeric>
 
 namespace pathguard {
 
 namespace {
+
+BoardStepModel loadBoardStepModel(const QString& metaPath) {
+    QString path = qEnvironmentVariable("PATHGUARD_BOARD_STEP_MODEL");
+    if (path.isEmpty()) {
+        path = QFileInfo(metaPath).absolutePath() + "/board_step_length.json";
+        if (!QFile::exists(path)) return {};
+    }
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly)) {
+        const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+        const auto w = obj.value("weights").toArray();
+        const double scale = obj.value("personal_scale").toDouble(-1);
+        if (obj.value("type").toString() == "hi3861_step_v2" && obj.value("fitted").isBool() && w.size() == 3 &&
+            std::abs(w.at(0).toDouble(99)) <= 2 && std::abs(w.at(1).toDouble(99)) <= 2 &&
+            std::abs(w.at(2).toDouble(99)) <= 2 && scale >= 0.5 && scale <= 2) {
+            qInfo() << "Hi3861 step model" << path << "scale" << scale;
+            return {w.at(0).toDouble(), w.at(1).toDouble(), w.at(2).toDouble(), scale,
+                    obj.value("fitted").toBool()};
+        }
+    }
+    qWarning() << "Invalid Hi3861 step model, using defaults" << path;
+    return {};
+}
 
 bool parseYamlMap(const QString& yamlPath,
                   QString& imageName,
@@ -182,6 +207,7 @@ DisplayHubController::DisplayHubController(QObject* parent)
             "/01_slam_and_algo/gait_recognition/onnx_demo_bundle/model_meta.json";
 #endif
     }
+    board_step_model_ = loadBoardStepModel(gaitMetaPath);
     if (!gaitModelPath.isEmpty() &&
         gait_inferencer_->load(gaitModelPath, gaitMetaPath)) {
         gait_model_active_ = true;
@@ -472,6 +498,8 @@ void DisplayHubController::applyCalibration(double xM, double yM,
     if (gait_inferencer_) gait_inferencer_->reset();
     board_tracker_.reset();
     last_step_length_m_ = 0.0;
+    recent_step_lengths_m_.clear();
+    spoken_waypoint_.reset();
     loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
     pose_ = loc_engine_->currentPose();
     step_count_ = static_cast<int>(pose_.step_count);
@@ -489,6 +517,7 @@ void DisplayHubController::setBoardGaitActive(bool active) {
     board_tracker_.reset();
     gait_inferencer_->reset();
     last_step_length_m_ = 0.0;
+    recent_step_lengths_m_.clear();
     // Both model paths deliver confirmed events through updateWithGait.
     cfg_.step_source = (active || gait_model_active_) ? StepInputSource::DeepLearningGait
                                                       : StepInputSource::LegacyPeakDetector;
@@ -514,12 +543,18 @@ void DisplayHubController::processSensor(const ImuSample& imu,
         GaitModelOutput gaitOut;
         if (board_gait_active_) {
             gaitOut = board_tracker_.update(static_cast<uint32_t>(imu.timestamp_ms), board,
-                                            gait_inferencer_->stepWeights());
+                                            board_step_model_);
         } else {
             gait_inferencer_->processFrame(imu, gaitOut);
         }
         loc = loc_engine_->updateWithGait(imu, radar, gaitOut, *map_engine_);
-        if (loc.step_detected) last_step_length_m_ = gaitOut.estimated_step_length_m;
+        if (loc.step_detected) {
+            last_step_length_m_ = gaitOut.estimated_step_length_m;
+            if (last_step_length_m_ >= 0.20 && last_step_length_m_ <= 0.95) {
+                recent_step_lengths_m_.push_back(last_step_length_m_);
+                if (recent_step_lengths_m_.size() > 5) recent_step_lengths_m_.pop_front();
+            }
+        }
     } else {
         loc = loc_engine_->update(imu, radar, *map_engine_);
     }
@@ -531,6 +566,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
     step_count_ = static_cast<int>(pose_.step_count);
     radar_validity_ = loc.radar_validity;
     nav_paused_ = loc.nav_paused;
+    if (nav_paused_) recent_step_lengths_m_.clear();
     current_activity_ = loc.current_activity;
     step_detected_ = loc.step_detected;
     map_clamped_ = pose_.map_clamped;
@@ -557,6 +593,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
         (loc.radar_validity == RadarValidity::ValidClear ||
          loc.radar_validity == RadarValidity::ValidObstacle);
     if (!radarValid) {
+        spoken_waypoint_.reset();
         if (!has_radar_mount_override_ &&
             loc.radar_validity == RadarValidity::InvalidPitchOutOfRange &&
             cfg_.radar_mount_mode != RadarMountMode::IndependentUnaligned) {
@@ -573,6 +610,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
     // 传感器断流/重启重预热期间暂停前进语音与重规划，
     // 但雷达测距告警仍需更新，避免雷达面板不显示已检测到的障碍点。
     if (loc.nav_paused) {
+        spoken_waypoint_.reset();
         const bool changed = updateAlertFromDistance(radar_dist_m_, QString());
         if (changed) publishNavState(true);
         emit navChanged();
@@ -580,7 +618,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
     }
 
     // Step 4: 检查是否挡住路线 -> 重规划；否则算引导
-    if (has_goal_ && allowReplan) {
+    if (has_goal_ && allowReplan && nav_status_ != QStringLiteral("arrived")) {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         const bool needReplan =
             planner_->shouldReplan(pose_, activeWaypoints_, *map_engine_);
@@ -595,8 +633,9 @@ void DisplayHubController::processSensor(const ImuSample& imu,
             nav_status_ = replanRes.success ? QStringLiteral("replanning")
                                             : QStringLiteral("blocked");
 
-            const QString tts =
-                QString::fromStdString(replanRes.initial_guidance.tts_text);
+            const QString tts = replanRes.success
+                ? QString::fromStdString(replanRes.initial_guidance.tts_text)
+                : QStringLiteral("前方受阻，请停步等待重新规划");
             updateAlertFromDistance(radar_dist_m_, tts);
             if (!latest_voice_text_.isEmpty()) {
                 setTtsEvent(latest_voice_text_,
@@ -611,11 +650,19 @@ void DisplayHubController::processSensor(const ImuSample& imu,
                 nav_status_ != QStringLiteral("blocked")) {
                 nav_status_ = QStringLiteral("navigating");
             }
-            auto guidance = planner_->computeGuidance(
-                pose_, activeWaypoints_, guideDist);
-            const QString tts = QString::fromStdString(guidance.tts_text);
+            const auto guidance = planner_->computeGuidance(
+                pose_, activeWaypoints_, std::min(guideDist, radar_dist_m_));
+            const bool canGuide = radar_dist_m_ > 2.0 && guideDist > 2.0 &&
+                                  guidance.next_waypoint_index &&
+                                  std::abs(guidance.next_heading_error_rad) < DegToRad(165.0);
+            const QString tts = canGuide ? QString() : QString::fromStdString(guidance.tts_text);
             const bool changed =
                 updateAlertFromDistance(radar_dist_m_, tts);
+            if (canGuide && nav_status_ == QStringLiteral("navigating")) {
+                speakStepGuidance(guidance);
+            } else {
+                spoken_waypoint_.reset();
+            }
             if (changed) {
                 publishNavState(true);
             }
@@ -635,27 +682,26 @@ bool DisplayHubController::updateAlertFromDistance(double distM,
     QString fallback;
     QString priority = QStringLiteral("normal");
 
-    if (distM < 0.5) {
+    if (distM <= 0.5) {
         newLevel = 3;
         priority = QStringLiteral("urgent");
         fallback = QStringLiteral("前方 0.5 米内紧急障碍，请立即停步");
     } else if (distM < 1.2) {
         newLevel = 2;
         priority = QStringLiteral("urgent");
-        fallback = QStringLiteral("前方 %1 米有障碍物，请向右绕行")
-                       .arg(distM, 0, 'f', 1);
+        fallback = QStringLiteral("前方有障碍物，请停步等待绕行指引");
     } else if (distM < 2.0) {
         newLevel = 1;
         fallback = QStringLiteral("前方有障碍物，请注意");
     }
 
-    const int newDistBucket = (distM < 0.5) ? 3
+    const int newDistBucket = (distM <= 0.5) ? 3
                              : (distM < 1.2) ? 2
                              : (distM < 2.0) ? 1 : 0;
     const bool bucketChanged = (newDistBucket != last_dist_bucket_);
     last_dist_bucket_ = newDistBucket;
 
-    const QString newText = plannerText.isEmpty() ? fallback : plannerText;
+    const QString newText = (newLevel == 3 || plannerText.isEmpty()) ? fallback : plannerText;
 
     const bool levelChanged = (newLevel != alert_level_);
     const bool textChanged =
@@ -670,7 +716,38 @@ bool DisplayHubController::updateAlertFromDistance(double distM,
     if (levelChanged || textChanged) {
         emit navChanged();
     }
-    return levelChanged || bucketChanged;
+    return levelChanged || bucketChanged || textChanged;
+}
+
+void DisplayHubController::speakStepGuidance(const GuidanceOutput& guidance) {
+    const size_t waypoint = *guidance.next_waypoint_index;
+    const bool haveStepLength = !recent_step_lengths_m_.empty();
+    if (spoken_waypoint_ == waypoint && (spoken_with_steps_ || !haveStepLength)) return;
+
+    const Point2M here{pose_.x_m, pose_.y_m};
+    if (!map_engine_->isSegmentCollisionFree(here, activeWaypoints_[waypoint], true)) return;
+
+    QString text;
+    if (std::abs(guidance.next_heading_error_rad) > DegToRad(35.0)) {
+        text = guidance.next_heading_error_rad > 0
+            ? QStringLiteral("请左转后，向前走") : QStringLiteral("请右转后，向前走");
+    } else {
+        text = QStringLiteral("请向前走");
+    }
+    if (haveStepLength) {
+        const double mean = std::accumulate(recent_step_lengths_m_.begin(),
+                                            recent_step_lengths_m_.end(), 0.0)
+                          / recent_step_lengths_m_.size();
+        const int steps = std::max(1, static_cast<int>(std::lround(guidance.next_waypoint_dist_m / mean)));
+        text += QStringLiteral("大约 %1 步").arg(steps);
+    } else {
+        text += QStringLiteral("大约 %1 米").arg(guidance.next_waypoint_dist_m, 0, 'f', 1);
+    }
+    spoken_waypoint_ = waypoint;
+    spoken_with_steps_ = haveStepLength;
+    setTtsEvent(text, QStringLiteral("normal"), true);
+    emit navChanged();
+    publishNavState(true);
 }
 
 void DisplayHubController::setTtsEvent(const QString& text,
@@ -752,9 +829,10 @@ void DisplayHubController::injectMockObstacle(double xM, double yM) {
             *map_engine_, true);
         activeWaypoints_ = res.pruned_waypoints;
         rebuildPlannedPath();
-        nav_status_ = QStringLiteral("replanning");
+        nav_status_ = res.success ? QStringLiteral("replanning") : QStringLiteral("blocked");
         const QString tts =
-            QString::fromStdString(res.initial_guidance.tts_text);
+            res.success ? QString::fromStdString(res.initial_guidance.tts_text)
+                        : QStringLiteral("前方受阻，请停步等待重新规划");
         if (!tts.isEmpty()) {
             setTtsEvent(tts, QStringLiteral("urgent"), true);
         }
@@ -816,6 +894,7 @@ void DisplayHubController::rebuildTempObstacleList() {
 }
 
 void DisplayHubController::rebuildPlannedPath() {
+    spoken_waypoint_.reset();
     planned_path_.clear();
     for (const auto& p : activeWaypoints_) {
         QVariantMap m;
@@ -850,6 +929,9 @@ QJsonArray DisplayHubController::tempObstaclesJson() const {
 
 double DisplayHubController::calcRemainDistM() const {
     if (!has_goal_) return 0.0;
+    if (!activeWaypoints_.empty()) {
+        return planner_->computeGuidance(pose_, activeWaypoints_, 999.0).remain_dist_m;
+    }
     const double dx = goal_x_m_ - pose_.x_m;
     const double dy = goal_y_m_ - pose_.y_m;
     return std::sqrt(dx * dx + dy * dy);
@@ -860,7 +942,9 @@ QString DisplayHubController::calcVibrationMode() const {
     if (alert_level_ == 2) {
         if (latest_voice_text_.contains(QStringLiteral("左")))
             return QStringLiteral("avoid_left");
-        return QStringLiteral("avoid_right");
+        if (latest_voice_text_.contains(QStringLiteral("右")))
+            return QStringLiteral("avoid_right");
+        return QStringLiteral("stop_danger");
     }
     if (alert_level_ == 1) return QStringLiteral("pulse_notice");
     return QStringLiteral("none");
@@ -877,7 +961,7 @@ void DisplayHubController::publishNavState(bool immediate) {
     }
 
     const double remain = calcRemainDistM();
-    if (has_goal_ && remain < 0.35 &&
+    if (has_goal_ && !activeWaypoints_.empty() && !nav_paused_ && alert_level_ == 0 && remain < 0.35 &&
         nav_status_ != QStringLiteral("arrived")) {
         nav_status_ = QStringLiteral("arrived");
         setTtsEvent(QStringLiteral("已到达目的地"),
@@ -979,6 +1063,8 @@ void DisplayHubController::syncImuSourceConfig(const ImuSample& imu) {
     bool changed = false;
     if (imu_source_mode_ != mode) {
         imu_source_mode_ = mode;
+        recent_step_lengths_m_.clear();
+        spoken_waypoint_.reset();
         changed = true;
     }
     if (has_radar_mount_override_) {
@@ -1071,6 +1157,7 @@ void DisplayHubController::onAndroidOnlineChanged(bool online) {
     }
     // 命名规范：客户端连上后立即补发一次 scene_meta
     if (online) {
+        spoken_waypoint_.reset();
         sendSceneMetaToAndroid();
     }
 }

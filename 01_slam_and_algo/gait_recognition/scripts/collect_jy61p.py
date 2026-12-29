@@ -15,6 +15,7 @@ While recording on Windows, press SPACE on each foot-strike to inject live step_
 
 import argparse
 import csv
+import json
 from datetime import datetime
 from pathlib import Path
 import socket
@@ -28,6 +29,8 @@ if str(ROOT) not in sys.path:
 
 from gait_model.constants import ACTIVITIES, ACTIVITY_CN, RAW_CSV_COLUMNS
 from gait_model.jy61p_protocol import ImuFrame, JY61PStreamParser, parse_hi3861_udp_json
+
+BOARD_COLUMNS = ["seq", "ts", "mv", "mvp", "steps", "step_ts", "step_span"]
 
 try:
     import msvcrt  # Windows non-blocking keypress for live foot-strike tapping
@@ -48,6 +51,7 @@ def _write_frame_row(
     mark: int,
     subject: str,
     session_id: str,
+    board_fields=(),
 ) -> None:
     writer.writerow([
         f"{fr.timestamp_ms:.3f}",
@@ -55,7 +59,7 @@ def _write_frame_row(
         f"{fr.gx:.3f}", f"{fr.gy:.3f}", f"{fr.gz:.3f}",
         f"{fr.q0:.5f}", f"{fr.q1:.5f}", f"{fr.q2:.5f}", f"{fr.q3:.5f}",
         f"{fr.roll:.2f}", f"{fr.pitch:.2f}", f"{fr.yaw:.2f}",
-        activity, mark, subject, session_id,
+        activity, mark, subject, session_id, *board_fields,
     ])
 
 
@@ -102,7 +106,7 @@ def main() -> None:
 
     with out_csv.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(RAW_CSV_COLUMNS)
+        writer.writerow(RAW_CSV_COLUMNS + (BOARD_COLUMNS if args.source == "udp" else []))
 
         if args.source == "serial":
             try:
@@ -175,9 +179,11 @@ def main() -> None:
                     except socket.timeout:
                         continue
                     now_ms = (time.perf_counter() - t_start) * 1000.0
-                    fr = parse_hi3861_udp_json(payload.decode("utf-8", errors="ignore"), fallback_ts_ms=now_ms)
+                    text = payload.decode("utf-8", errors="ignore")
+                    fr = parse_hi3861_udp_json(text, fallback_ts_ms=now_ms)
                     if fr is None:
                         continue
+                    packet = json.loads(text)
                     # Prefer device timestamp if present & monotonic, else fall back to host monotonic clock
                     if fr.timestamp_ms <= 0.0:
                         fr.timestamp_ms = now_ms
@@ -192,7 +198,8 @@ def main() -> None:
                     if mark:
                         pending_step = False
                         steps_marked += 1
-                    _write_frame_row(writer, fr, args.activity, mark, args.subject, session_id)
+                    _write_frame_row(writer, fr, args.activity, mark, args.subject, session_id,
+                                     [packet.get(key, "") for key in BOARD_COLUMNS])
                     recorded_stamps.append(fr.timestamp_ms)
                     rows_written += 1
             except KeyboardInterrupt:

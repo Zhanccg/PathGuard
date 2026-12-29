@@ -532,10 +532,6 @@ void GaitInferencer::reset() {
     if (impl_) impl_->resetAll();
 }
 
-StepLengthWeights GaitInferencer::stepWeights() const {
-    return impl_ ? impl_->step_weights : kDefaultStepWeights;
-}
-
 bool GaitInferencer::processFrame(const ImuSample& imu, GaitModelOutput& out) {
     if (!impl_ || !ready_) return false;
     return impl_->processFrame(imu, out);

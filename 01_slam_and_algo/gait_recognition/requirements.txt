@@ -10,3 +10,4 @@ torch>=2.1
 # onnx>=1.15
 # onnxruntime>=1.17
 # pyserial>=3.5
+# xgboost==2.1.4  # optional route-level comparison in train_board_step.py
