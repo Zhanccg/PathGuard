@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
+#include <array>
 #include <vector>
 #include <memory>
 #include <deque>
@@ -30,6 +31,10 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(bool gaitModelActive READ gaitModelActive NOTIFY statusChanged)
     Q_PROPERTY(bool boardGaitActive READ boardGaitActive NOTIFY statusChanged)
     Q_PROPERTY(double lastStepLengthM READ lastStepLengthM NOTIFY poseChanged)
+    Q_PROPERTY(double gaitModelProb READ gaitModelProb NOTIFY gaitTraceChanged)
+    Q_PROPERTY(bool gaitGateOpen READ gaitGateOpen NOTIFY gaitTraceChanged)
+    Q_PROPERTY(double gaitGzDegS READ gaitGzDegS NOTIFY gaitTraceChanged)
+    Q_PROPERTY(double gaitGateThreshold READ gaitGateThreshold CONSTANT)
     Q_PROPERTY(double canePacketRateHz READ canePacketRateHz NOTIFY caneTelemetryChanged)
     Q_PROPERTY(double caneThroughputKBps READ caneThroughputKBps NOTIFY caneTelemetryChanged)
     Q_PROPERTY(double caneLossRate READ caneLossRate NOTIFY caneTelemetryChanged)
@@ -56,6 +61,7 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(QVariantList plannedPath READ plannedPath NOTIFY navChanged)
     Q_PROPERTY(QVariantList tempObstacles READ tempObstacles NOTIFY navChanged)
     Q_PROPERTY(QString latestVoiceText READ latestVoiceText NOTIFY navChanged)
+    Q_PROPERTY(QVariantList ttsHistory READ ttsHistory NOTIFY ttsHistoryChanged)
     Q_PROPERTY(QImage mapImage READ mapImage NOTIFY mapChanged)
     Q_PROPERTY(QString sceneId READ sceneId NOTIFY mapChanged)
     Q_PROPERTY(QString sceneName READ sceneName NOTIFY mapChanged)
@@ -78,6 +84,10 @@ public:
     bool gaitModelActive() const { return gait_model_active_; }
     bool boardGaitActive() const { return board_gait_active_; }
     double lastStepLengthM() const { return last_step_length_m_; }
+    double gaitModelProb() const { return gait_model_prob_; }
+    bool gaitGateOpen() const { return gait_gate_open_; }
+    double gaitGzDegS() const { return gait_gz_deg_s_; }
+    double gaitGateThreshold() const;
     double canePacketRateHz() const;
     double caneThroughputKBps() const;
     double caneLossRate() const;
@@ -104,6 +114,7 @@ public:
     QVariantList plannedPath() const { return planned_path_; }
     QVariantList tempObstacles() const { return temp_obstacles_; }
     QString latestVoiceText() const { return latest_voice_text_; }
+    QVariantList ttsHistory() const { return tts_history_; }
     QImage mapImage() const { return map_image_; }
     QString sceneId() const { return scene_id_; }
     QString sceneName() const { return scene_name_; }
@@ -130,8 +141,10 @@ public:
 signals:
     void statusChanged();
     void poseChanged();
+    void gaitTraceChanged();
     void navChanged();
     void mapChanged();
+    void ttsHistoryChanged();
     void caneTelemetryChanged();
     void radarChanged();
 
@@ -142,6 +155,8 @@ private slots:
                       const pathguard::BoardGaitPacket& gait);
     void onPhoneImu(const pathguard::ImuSample& imu);
     void onAndroidCmd(const QString& action, const QJsonObject& payload);
+    void onTtsReport(const QString& text, const QString& source,
+                     const QString& priority);
     void onCaneOnlineChanged(bool online);
     void onAndroidOnlineChanged(bool online);
     void onNavStateTimer();
@@ -151,6 +166,7 @@ private:
         double x;
         double y;
         qint64 ts;
+        int hits = 1;
     };
 
     void processSensor(const ImuSample& imu,
@@ -161,7 +177,7 @@ private:
     void speakStepGuidance(const GuidanceOutput& guidance);
     void rebuildPlannedPath();
     void rebuildTempObstacleList();
-    void addTempObstacle(double x, double y, uint64_t nowMs);
+    void addTempObstacle(double x, double y, uint64_t nowMs, bool confirmed = false);
     bool updateAlertFromDistance(double distM, const QString& plannerText);
     void setTtsEvent(const QString& text,
                      const QString& priority,
@@ -207,6 +223,12 @@ private:
     std::deque<double> recent_step_lengths_m_;
     std::optional<size_t> spoken_waypoint_;
     bool spoken_with_steps_{false};
+    double gait_model_prob_{0.0};
+    bool gait_gate_open_{false};
+    double gait_gz_deg_s_{0.0};
+    std::array<bool, 3> gait_vote_ring_{{false, false, false}};
+    int gait_vote_pos_{0};
+    uint64_t last_gait_out_ts_{0};
     bool has_radar_mount_override_{false};
     RadarMountMode radar_mount_override_{RadarMountMode::IndependentUnaligned};
     int alert_level_{0}; // 0安全 /1注意 /2绕行重规划 /3紧急停步
@@ -217,6 +239,7 @@ private:
     QVariantList temp_obstacles_;   // QML: [{x,y}]
     QList<TempObstacleRecord> temp_obstacle_records_;
     QString latest_voice_text_;
+    QVariantList tts_history_; // QML: [{text, source, sourceLabel, priority, ts, time}]
     QImage map_image_;
 
     // 距 2.0 / 1.2 / 0.5m 阈值分档，用于跨越阈值时立即补发 nav_state

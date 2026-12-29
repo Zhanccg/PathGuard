@@ -22,6 +22,7 @@ Item {
     property real ceilingRevealPercent: 0
     readonly property bool markersVisible: cloudGeometry.fullPointCount <= 0 ||
                                             ceilingRevealPercent >= 100
+    property int projectionTick: 0
 
     // 俯仰约 -5.7°，对应观察目标比眼睛低 10cm
     readonly property real defaultFpPitch: -Math.atan2(10, 100) * 180 / Math.PI
@@ -348,6 +349,45 @@ Item {
                 lighting: PrincipledMaterial.NoLighting
             }
         }
+    }
+
+    Item {
+        id: poiLabelLayer
+        anchors.fill: parent
+        z: 20
+        visible: mapCanvasView.show3D && mapCanvasView.markersVisible &&
+                 hub.pois.length > 0
+
+        Repeater {
+            model: hub.pois
+            Text {
+                id: poiNameLabel
+                property vector3d screenPos: {
+                    mapCanvasView.projectionTick
+                    return view3D.mapFrom3DScene(
+                        Qt.vector3d(modelData.xM * 100, 40, -modelData.yM * 100))
+                }
+                visible: screenPos.z >= 0 &&
+                         screenPos.x >= 0 && screenPos.x <= mapCanvasView.width &&
+                         screenPos.y >= 0 && screenPos.y <= mapCanvasView.height
+                x: screenPos.x - width / 2
+                y: screenPos.y - height - 10
+                text: modelData.name
+                color: "#FFD740"
+                font.pixelSize: 12
+                font.bold: true
+                style: Text.Outline
+                styleColor: "#0B101E"
+            }
+        }
+    }
+
+    Timer {
+        interval: 33
+        repeat: true
+        running: mapCanvasView.show3D && mapCanvasView.markersVisible &&
+                 hub.pois.length > 0
+        onTriggered: mapCanvasView.projectionTick++
     }
 
     MouseArea {

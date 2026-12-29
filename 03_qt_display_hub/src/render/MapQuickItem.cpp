@@ -1,4 +1,5 @@
 #include "render/MapQuickItem.h"
+#include <QFontMetrics>
 #include <QPainter>
 #include <QPainterPath>
 #include <QVariantMap>
@@ -80,6 +81,24 @@ void MapQuickItem::paint(QPainter* painter) {
         painter->setPen(QPen(QColor(255, 214, 64), 1));
         painter->setBrush(QColor(255, 214, 64, 180));
         painter->drawEllipse(sp, 4, 4);
+
+        const QString name = m.value(QStringLiteral("name")).toString();
+        if (!name.isEmpty()) {
+            QFont font = painter->font();
+            font.setPixelSize(11);
+            font.setBold(true);
+            const QFontMetricsF fm(font);
+            const QRectF bg(sp.x() + 7, sp.y() - fm.height() - 7,
+                            fm.horizontalAdvance(name) + 8, fm.height() + 4);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(8, 14, 26, 200));
+            painter->drawRoundedRect(bg, 3, 3);
+            painter->setFont(font);
+            painter->setPen(QColor(255, 214, 64));
+            painter->drawText(QPointF(bg.left() + 4,
+                                      bg.top() + 2 + fm.ascent()),
+                              name);
+        }
     }
 
     // 规划路线

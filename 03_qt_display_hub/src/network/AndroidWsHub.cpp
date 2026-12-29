@@ -75,6 +75,12 @@ AndroidWsHub::AndroidWsHub(uint16_t port, QObject* parent)
                         fillPhoneQuaternionFromEuler(imu);
                     }
                     emit phoneImuReceived(imu);
+                } else if (type == QStringLiteral("tts_report")) {
+                    // 平板实时上行：使用者实际听到的语音播报文本
+                    emit ttsReportReceived(
+                        o.value("text").toString(),
+                        o.value("source").toString(QStringLiteral("ui")),
+                        o.value("priority").toString(QStringLiteral("normal")));
                 }
             });
 

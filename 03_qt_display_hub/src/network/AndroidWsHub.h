@@ -38,6 +38,8 @@ signals:
     // Android -> PC：契约 04 cmd / phone_imu
     void clientCmdReceived(const QString& action, const QJsonObject& payload);
     void phoneImuReceived(const pathguard::ImuSample& phoneImu);
+    void ttsReportReceived(const QString& text, const QString& source,
+                           const QString& priority);
     void clientConnectionChanged(bool connected);
 
 private:

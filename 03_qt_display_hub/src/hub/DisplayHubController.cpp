@@ -46,6 +46,17 @@ BoardStepModel loadBoardStepModel(const QString& metaPath) {
     return {};
 }
 
+constexpr int kMaxTtsHistory = 10;
+constexpr double kGaitGateThreshold = 0.71;  // 3 窗投票门控阈值（大屏监测口径）
+
+QString ttsSourceLabel(const QString& source) {
+    if (source == QLatin1String("pc_tts")) return QStringLiteral("电脑引导");
+    if (source == QLatin1String("narrator")) return QStringLiteral("状态播报");
+    if (source == QLatin1String("reply")) return QStringLiteral("问答回复");
+    if (source == QLatin1String("ui")) return QStringLiteral("界面");
+    return source;
+}
+
 bool parseYamlMap(const QString& yamlPath,
                   QString& imageName,
                   double& resolution,
@@ -260,6 +271,8 @@ void DisplayHubController::bindNetwork(CaneUdpReceiver* cane,
                 this, &DisplayHubController::onPhoneImu);
         connect(android_ws_, &AndroidWsHub::clientCmdReceived,
                 this, &DisplayHubController::onAndroidCmd);
+        connect(android_ws_, &AndroidWsHub::ttsReportReceived,
+                this, &DisplayHubController::onTtsReport);
         connect(android_ws_, &AndroidWsHub::clientConnectionChanged,
                 this, &DisplayHubController::onAndroidOnlineChanged);
     }
@@ -294,6 +307,10 @@ QString DisplayHubController::currentActivity() const {
     return QString::fromLatin1(gaitActivityName(current_activity_));
 }
 
+double DisplayHubController::gaitGateThreshold() const {
+    return kGaitGateThreshold;
+}
+
 QString DisplayHubController::radarValidityText() const {
     switch (radar_validity_) {
         case RadarValidity::ValidClear: return QStringLiteral("有效(畅通)");
@@ -320,7 +337,15 @@ void DisplayHubController::resetSceneState() {
     alert_level_ = 0;
     last_dist_bucket_ = 0;
     latest_voice_text_.clear();
+    tts_history_.clear();
+    emit ttsHistoryChanged();
     tts_speak_now_ = false;
+    gait_model_prob_ = 0.0;
+    gait_gate_open_ = false;
+    gait_gz_deg_s_ = 0.0;
+    gait_vote_ring_.fill(false);
+    gait_vote_pos_ = 0;
+    last_gait_out_ts_ = 0;
     radar_dist_m_ = 9.99;
     radar_azimuth_deg_ = 0.0;
     radar_validity_ = RadarValidity::InvalidTimeoutOrNoData;
@@ -500,6 +525,11 @@ void DisplayHubController::applyCalibration(double xM, double yM,
     last_step_length_m_ = 0.0;
     recent_step_lengths_m_.clear();
     spoken_waypoint_.reset();
+    gait_model_prob_ = 0.0;
+    gait_gate_open_ = false;
+    gait_vote_ring_.fill(false);
+    gait_vote_pos_ = 0;
+    last_gait_out_ts_ = 0;
     loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
     pose_ = loc_engine_->currentPose();
     step_count_ = static_cast<int>(pose_.step_count);
@@ -555,9 +585,28 @@ void DisplayHubController::processSensor(const ImuSample& imu,
                 if (recent_step_lengths_m_.size() > 5) recent_step_lengths_m_.pop_front();
             }
         }
+        if (gaitOut.stream_valid) {
+            gait_model_prob_ = gaitOut.step_prob;
+            if (gaitOut.timestamp_ms != last_gait_out_ts_) {
+                last_gait_out_ts_ = gaitOut.timestamp_ms;
+                const bool vote = gaitOut.step_prob >= kGaitGateThreshold;
+                gait_vote_ring_[static_cast<size_t>(gait_vote_pos_ % 3)] = vote;
+                ++gait_vote_pos_;
+                const int votes = (gait_vote_ring_[0] ? 1 : 0) +
+                                  (gait_vote_ring_[1] ? 1 : 0) +
+                                  (gait_vote_ring_[2] ? 1 : 0);
+                gait_gate_open_ = votes >= 2;
+            }
+        } else {
+            gait_model_prob_ = 0.0;
+            gait_gate_open_ = false;
+        }
     } else {
         loc = loc_engine_->update(imu, radar, *map_engine_);
+        gait_model_prob_ = 0.0;
+        gait_gate_open_ = false;
     }
+    gait_gz_deg_s_ = imu.gz_deg_s;
     pose_ = loc.pose;
     filtered_accel_g_ = loc.filtered_accel_mag_g;
     imu_accel_g_ = std::sqrt(imu.ax_g * imu.ax_g +
@@ -576,6 +625,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
     radar_azimuth_deg_ = radar.azimuth_deg;
 
     emit poseChanged();
+    emit gaitTraceChanged();
     emit radarChanged();
 
     // Step 3: 雷达检出动态障碍物 -> 写入临时障碍物
@@ -759,6 +809,26 @@ void DisplayHubController::setTtsEvent(const QString& text,
     tts_speak_now_ = speakNow;
 }
 
+void DisplayHubController::onTtsReport(const QString& text,
+                                       const QString& source,
+                                       const QString& priority) {
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty()) return;
+
+    const QDateTime now = QDateTime::currentDateTime();
+    QVariantMap entry;
+    entry["text"] = trimmed;
+    entry["source"] = source;
+    entry["sourceLabel"] = ttsSourceLabel(source);
+    entry["priority"] = priority;
+    entry["ts"] = now.toMSecsSinceEpoch();
+    entry["time"] = now.toString(QStringLiteral("HH:mm:ss"));
+
+    tts_history_.prepend(entry);
+    while (tts_history_.size() > kMaxTtsHistory) tts_history_.removeLast();
+    emit ttsHistoryChanged();
+}
+
 // ---------------- 导航 ----------------
 
 void DisplayHubController::startNavTo(double xM, double yM,
@@ -820,7 +890,7 @@ void DisplayHubController::injectMockObstacle(double xM, double yM) {
     const uint64_t nowMs =
         static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
     map_engine_->upsertTemporalObstacle(xM, yM, nowMs);
-    addTempObstacle(xM, yM, nowMs);
+    addTempObstacle(xM, yM, nowMs, true);
     rebuildTempObstacleList();
 
     if (has_goal_) {
@@ -863,29 +933,33 @@ void DisplayHubController::calibrateOrigin() {
 // ---------------- 临时障碍与路径 QML 列表 ----------------
 
 void DisplayHubController::addTempObstacle(double x, double y,
-                                           uint64_t nowMs) {
+                                           uint64_t nowMs, bool confirmed) {
     for (auto& rec : temp_obstacle_records_) {
         const double dx = rec.x - x;
         const double dy = rec.y - y;
-        if (dx * dx + dy * dy < 0.01) {
+        if (dx * dx + dy * dy < 0.20) {
+            rec.x = 0.7 * rec.x + 0.3 * x;
+            rec.y = 0.7 * rec.y + 0.3 * y;
             rec.ts = static_cast<qint64>(nowMs);
+            rec.hits = confirmed ? 3 : rec.hits + 1;
             return;
         }
     }
     temp_obstacle_records_.append(
-        {x, y, static_cast<qint64>(nowMs)});
+        {x, y, static_cast<qint64>(nowMs), confirmed ? 3 : 1});
 }
 
 void DisplayHubController::rebuildTempObstacleList() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     QList<TempObstacleRecord> alive;
     for (const auto& rec : temp_obstacle_records_) {
-        if (now - rec.ts <= 5000) alive.append(rec);
+        if (now - rec.ts <= 2000) alive.append(rec);
     }
     temp_obstacle_records_ = alive;
 
     temp_obstacles_.clear();
     for (const auto& rec : temp_obstacle_records_) {
+        if (rec.hits < 3) continue;
         QVariantMap m;
         m["x"] = rec.x;
         m["y"] = rec.y;
