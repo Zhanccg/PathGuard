@@ -10,7 +10,6 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
-#include <array>
 #include <vector>
 #include <memory>
 #include <deque>
@@ -32,7 +31,6 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(bool boardGaitActive READ boardGaitActive NOTIFY statusChanged)
     Q_PROPERTY(double lastStepLengthM READ lastStepLengthM NOTIFY poseChanged)
     Q_PROPERTY(double gaitModelProb READ gaitModelProb NOTIFY gaitTraceChanged)
-    Q_PROPERTY(bool gaitGateOpen READ gaitGateOpen NOTIFY gaitTraceChanged)
     Q_PROPERTY(double gaitGzDegS READ gaitGzDegS NOTIFY gaitTraceChanged)
     Q_PROPERTY(double gaitGateThreshold READ gaitGateThreshold CONSTANT)
     Q_PROPERTY(double canePacketRateHz READ canePacketRateHz NOTIFY caneTelemetryChanged)
@@ -85,7 +83,6 @@ public:
     bool boardGaitActive() const { return board_gait_active_; }
     double lastStepLengthM() const { return last_step_length_m_; }
     double gaitModelProb() const { return gait_model_prob_; }
-    bool gaitGateOpen() const { return gait_gate_open_; }
     double gaitGzDegS() const { return gait_gz_deg_s_; }
     double gaitGateThreshold() const;
     double canePacketRateHz() const;
@@ -224,11 +221,7 @@ private:
     std::optional<size_t> spoken_waypoint_;
     bool spoken_with_steps_{false};
     double gait_model_prob_{0.0};
-    bool gait_gate_open_{false};
     double gait_gz_deg_s_{0.0};
-    std::array<bool, 3> gait_vote_ring_{{false, false, false}};
-    int gait_vote_pos_{0};
-    uint64_t last_gait_out_ts_{0};
     bool has_radar_mount_override_{false};
     RadarMountMode radar_mount_override_{RadarMountMode::IndependentUnaligned};
     int alert_level_{0}; // 0安全 /1注意 /2绕行重规划 /3紧急停步

@@ -47,7 +47,7 @@ BoardStepModel loadBoardStepModel(const QString& metaPath) {
 }
 
 constexpr int kMaxTtsHistory = 10;
-constexpr double kGaitGateThreshold = 0.71;  // 3 窗投票门控阈值（大屏监测口径）
+constexpr double kGaitGateThreshold = 0.71;  // 向前走把握判定线
 
 QString ttsSourceLabel(const QString& source) {
     if (source == QLatin1String("pc_tts")) return QStringLiteral("电脑引导");
@@ -341,11 +341,7 @@ void DisplayHubController::resetSceneState() {
     emit ttsHistoryChanged();
     tts_speak_now_ = false;
     gait_model_prob_ = 0.0;
-    gait_gate_open_ = false;
     gait_gz_deg_s_ = 0.0;
-    gait_vote_ring_.fill(false);
-    gait_vote_pos_ = 0;
-    last_gait_out_ts_ = 0;
     radar_dist_m_ = 9.99;
     radar_azimuth_deg_ = 0.0;
     radar_validity_ = RadarValidity::InvalidTimeoutOrNoData;
@@ -526,10 +522,6 @@ void DisplayHubController::applyCalibration(double xM, double yM,
     recent_step_lengths_m_.clear();
     spoken_waypoint_.reset();
     gait_model_prob_ = 0.0;
-    gait_gate_open_ = false;
-    gait_vote_ring_.fill(false);
-    gait_vote_pos_ = 0;
-    last_gait_out_ts_ = 0;
     loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
     pose_ = loc_engine_->currentPose();
     step_count_ = static_cast<int>(pose_.step_count);
@@ -585,26 +577,10 @@ void DisplayHubController::processSensor(const ImuSample& imu,
                 if (recent_step_lengths_m_.size() > 5) recent_step_lengths_m_.pop_front();
             }
         }
-        if (gaitOut.stream_valid) {
-            gait_model_prob_ = gaitOut.step_prob;
-            if (gaitOut.timestamp_ms != last_gait_out_ts_) {
-                last_gait_out_ts_ = gaitOut.timestamp_ms;
-                const bool vote = gaitOut.step_prob >= kGaitGateThreshold;
-                gait_vote_ring_[static_cast<size_t>(gait_vote_pos_ % 3)] = vote;
-                ++gait_vote_pos_;
-                const int votes = (gait_vote_ring_[0] ? 1 : 0) +
-                                  (gait_vote_ring_[1] ? 1 : 0) +
-                                  (gait_vote_ring_[2] ? 1 : 0);
-                gait_gate_open_ = votes >= 2;
-            }
-        } else {
-            gait_model_prob_ = 0.0;
-            gait_gate_open_ = false;
-        }
+        gait_model_prob_ = gaitOut.stream_valid ? gaitOut.step_prob : 0.0;
     } else {
         loc = loc_engine_->update(imu, radar, *map_engine_);
         gait_model_prob_ = 0.0;
-        gait_gate_open_ = false;
     }
     gait_gz_deg_s_ = imu.gz_deg_s;
     pose_ = loc.pose;

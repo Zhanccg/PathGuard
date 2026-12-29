@@ -56,6 +56,7 @@ Item {
         radius: 8
         border.color: root.showBackground ? root.borderColor : "transparent"
         border.width: root.showBackground ? 1 : 0
+        clip: true
 
         // 雷达绘制区域
         Item {
@@ -63,7 +64,7 @@ Item {
             anchors.top: parent.top
             anchors.topMargin: 10
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width - 24, (parent.height - 20) / 0.77)
+            width: Math.max(0, Math.min(parent.width - 24, (parent.height - 20) / 0.77))
             height: width * 0.77
             z: 1
 
@@ -73,6 +74,14 @@ Item {
                 renderStrategy: Canvas.Immediate
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+
+                Timer {
+                    interval: 33
+                    repeat: true
+                    running: radarCanvas.visible
+                    onTriggered: radarCanvas.requestPaint()
+                }
                 
                 // 数据变化时重绘
                 Connections {
@@ -94,11 +103,12 @@ Item {
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.clearRect(0, 0, width, height);
+                    if (width < 24 || height < 24) return;
 
                     // 核心坐标系原点：底部中心
                     var cx = width / 2;
                     var cy = height - 10; 
-                    var R = Math.min(width / 2, height - 20); // 雷达最大可视半径
+                    var R = Math.max(1, Math.min(width / 2, height - 20)); // 雷达最大可视半径
 
                     ctx.save();
                     ctx.translate(cx, cy); // 将坐标系原点移动到圆心
@@ -269,15 +279,17 @@ Item {
                     // --- D. 绘制文字标识 (使用绝对坐标画在Canvas上) ---
                     ctx.font = "12px sans-serif";
                     ctx.textAlign = "center";
+                    var textTop = Math.max(14, cy - R - 36);
+                    var textGap = Math.min(16, Math.max(10, R / 6));
                     ctx.fillStyle = (hub.radarValidity >= 2) ? "#FF5252" : root.subTextColor;
-                    ctx.fillText("雷达状态: " + hub.radarValidityText, cx, cy - R - 36);
+                    ctx.fillText("雷达状态: " + hub.radarValidityText, cx, textTop);
                     ctx.fillStyle = root.subTextColor;
                     var distText = (hub.radarValidity >= 2 || hub.radarDistM >= 9.0)
                         ? "--" : hub.radarDistM.toFixed(2) + " m";
-                    ctx.fillText("距离: " + distText, cx, cy - R - 20);
-                    ctx.fillText("方位: " + (Math.abs(root.targetAzimuth) < 0.5 ? "正前方" : root.targetAzimuth.toFixed(0) + "°"), cx, cy - R - 5);
-                    ctx.fillText("FOV: " + root.fov.toFixed(0) + "°", cx + R - 40, cy - 10);
-                    ctx.fillText("最大距离: " + root.maxRange.toFixed(1) + " m", cx + R - 45, cy + 5 );
+                    ctx.fillText("距离: " + distText, cx, Math.min(height - 4, textTop + textGap));
+                    ctx.fillText("方位: " + (Math.abs(root.targetAzimuth) < 0.5 ? "正前方" : root.targetAzimuth.toFixed(0) + "°"), cx, Math.min(height - 4, textTop + textGap * 2));
+                    ctx.fillText("FOV: " + root.fov.toFixed(0) + "°", Math.min(width - 8, cx + R - 40), Math.max(12, cy - 10));
+                    ctx.fillText("最大距离: " + root.maxRange.toFixed(1) + " m", Math.min(width - 8, cx + R - 45), Math.min(height - 2, cy + 5));
                 }
             }
         }

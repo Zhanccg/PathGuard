@@ -60,6 +60,9 @@ Window {
                     font.pixelSize: 16
                     font.bold: true
                 }
+
+                Item { Layout.fillWidth: true }
+
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 22

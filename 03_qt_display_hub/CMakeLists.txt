@@ -28,8 +28,6 @@ qt_add_qml_module(PathGuardHub
         qml/Main.qml
         qml/components/MapCanvasView.qml
         qml/components/RadarAlertPanel.qml
-        qml/components/Statuspanel.qml
-        qml/components/Hi3861.qml
         qml/components/GaitDecisionCard.qml
         qml/pages/MapPage.qml
         qml/pages/StatusPage.qml
