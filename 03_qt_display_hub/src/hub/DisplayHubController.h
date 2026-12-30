@@ -210,6 +210,7 @@ private:
     void publishNavState(bool immediate);
     void sendSceneMetaToAndroid();
     QString userDataDir() const;
+    QString userProfilesDir() const;
     void applyCalibration(double xM, double yM, double yawRad);
     void resetSceneState();
     void syncImuSourceConfig(const ImuSample& imu);

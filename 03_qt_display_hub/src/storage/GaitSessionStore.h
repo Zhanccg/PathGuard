@@ -38,6 +38,8 @@ public:
     bool insertSession(const GaitSessionRecord& rec, qint64* outId = nullptr);
     QVariantList recentSessions(const QString& userId, int limit) const;
     QVariantMap summary(const QString& userId) const;
+    /** 注销账号时删除该用户全部步态会话记录 */
+    bool deleteUserSessions(const QString& userId);
 
 private:
     bool ensureSchema();

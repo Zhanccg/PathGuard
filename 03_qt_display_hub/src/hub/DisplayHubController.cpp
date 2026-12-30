@@ -251,8 +251,22 @@ DisplayHubController::DisplayHubController(QObject* parent)
     }
     loc_engine_->updateConfig(cfg_);
 
-    gait_store_ = std::make_unique<GaitSessionStore>(
-        userDataDir() + QStringLiteral("/pathguard.db"));
+    // 旧版本把步态库放在 users/ 子目录（与账号档案混放），迁移到数据根目录
+    const QString legacyDb = userProfilesDir() + QStringLiteral("/pathguard.db");
+    const QString dbPath = userDataDir() + QStringLiteral("/pathguard.db");
+    if (!QFile::exists(dbPath) && QFile::exists(legacyDb)) {
+        QDir().mkpath(userDataDir());
+        QFile::rename(legacyDb, dbPath);
+        if (QFile::exists(legacyDb + QStringLiteral("-wal"))) {
+            QFile::rename(legacyDb + QStringLiteral("-wal"),
+                          dbPath + QStringLiteral("-wal"));
+        }
+        if (QFile::exists(legacyDb + QStringLiteral("-shm"))) {
+            QFile::rename(legacyDb + QStringLiteral("-shm"),
+                          dbPath + QStringLiteral("-shm"));
+        }
+    }
+    gait_store_ = std::make_unique<GaitSessionStore>(dbPath);
     if (!gait_store_->isOpen()) {
         qWarning() << "gait store open failed:" << gait_store_->dbPath()
                    << gait_store_->lastError();
@@ -299,14 +313,18 @@ void DisplayHubController::bindNetwork(CaneUdpReceiver* cane,
 
 // ---------------- 契约 04 扩展：用户档案存储 ----------------
 
+/** 数据根目录（可用 PATHGUARD_USER_DIR 覆盖）：存放 pathguard.db，账号档案在其 users/ 子目录 */
 QString DisplayHubController::userDataDir() const {
     QString dir = qEnvironmentVariable("PATHGUARD_USER_DIR");
     if (dir.isEmpty()) {
         dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         if (dir.isEmpty()) dir = QDir::homePath() + QStringLiteral("/.pathguard");
-        dir += QStringLiteral("/users");
     }
     return dir;
+}
+
+QString DisplayHubController::userProfilesDir() const {
+    return userDataDir() + QStringLiteral("/users");
 }
 
 QString DisplayHubController::currentUserLabel() const {
@@ -318,7 +336,7 @@ QString DisplayHubController::currentUserLabel() const {
  * 平板上行 user_sync：
  *  - save  ：把账号档案（昵称/偏好/常去地点）落盘到 users/<userId>.json，并回发 user_sync_ack；
  *  - pull  ：读取该账号档案，通过 user_profile 回传给平板（换机/重装恢复）；
- *  - delete：注销账号时删除该账号档案。
+ *  - delete：注销账号时删除该账号档案及 SQLite 中该用户的步态会话记录。
  */
 void DisplayHubController::onAndroidUserSync(const QString& action,
                                              const QJsonObject& payload) {
@@ -328,11 +346,18 @@ void DisplayHubController::onAndroidUserSync(const QString& action,
         qWarning() << "user_sync: invalid userId" << uid;
         return;
     }
-    const QDir dir(userDataDir());
+    const QDir dir(userProfilesDir());
     const QString filePath = dir.filePath(uid + QStringLiteral(".json"));
 
     if (action == QStringLiteral("delete")) {
         if (QFile::exists(filePath)) QFile::remove(filePath);
+        // 注销账号时一并清除电脑端为该用户保存的步态历史（SQLite gait_sessions）
+        if (gait_store_ && gait_store_->isOpen()) {
+            if (!gait_store_->deleteUserSessions(uid)) {
+                qWarning() << "user_sync: delete gait sessions failed"
+                           << gait_store_->lastError();
+            }
+        }
         if (current_user_id_ == uid) {
             if (gait_session_.active && gait_session_.userId == uid) {
                 endGaitSession(QStringLiteral("user_deleted"));
@@ -341,8 +366,8 @@ void DisplayHubController::onAndroidUserSync(const QString& action,
             current_user_name_.clear();
             current_user_place_count_ = 0;
             emit userChanged();
-            emit gaitHistoryChanged();
         }
+        emit gaitHistoryChanged();
         if (android_ws_) {
             android_ws_->sendUserSyncAck(uid, true, 0,
                 QDateTime::currentMSecsSinceEpoch());

@@ -183,9 +183,10 @@
 - `"delete"`：注销账号时通知电脑端删除该账号档案。
 
 **PC 端落盘（成员 3：`DisplayHubController::onAndroidUserSync`）**
-- 保存目录：`PATHGUARD_USER_DIR` 环境变量指定；未设置时为 `QStandardPaths::AppDataLocation + "/users"`（Windows 约 `%APPDATA%/PathGuard/PathGuardHub/users/`），文件名 `<userId>.json`，使用 `QSaveFile` 原子写入。
+- 数据目录：`PATHGUARD_USER_DIR` 环境变量指定数据根目录；未设置时为 `QStandardPaths::AppDataLocation`（Windows 约 `%APPDATA%/PathGuard/PathGuardHub/`）。账号档案写入 `<数据根目录>/users/<userId>.json`，使用 `QSaveFile` 原子写入；同一目录下的 `pathguard.db`（SQLite）按同一 `userId` 保存步态会话，供大屏个人步态趋势图使用。
 - 只保存 `userId/username/nickname/loginType/prefs/places/updatedAt/serverSavedAt`；**密码盐值与哈希永不上行**。
-- 收到 `save` 后更新当前用户属性（`currentUserId/currentUserLabel/currentUserPlaceCount`，QML 顶部状态栏显示）并回 `user_sync_ack`。
+- 收到 `save` 后更新当前用户属性（`currentUserId/currentUserLabel/currentUserPlaceCount`，QML 顶部状态栏显示 `currentUserLabel`，步态趋势图按当前 `userId` 查询）并回 `user_sync_ack`；归档中的步态会话随当前 `userId` 归属，切换账号会自动结束旧用户的会话并按新用户重新开始。
+- 收到 `delete` 时同时删除 `<userId>.json` 与 `pathguard.db` 中该 `userId` 的全部步态会话记录（`GaitSessionStore::deleteUserSessions`），再回 `user_sync_ack`。
 
 **下行 `user_profile`（PC → Android，仅响应 `pull`）**
 ```json

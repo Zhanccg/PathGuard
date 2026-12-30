@@ -11,7 +11,7 @@
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
-    // 用户档案默认落盘到系统应用数据目录（.../PathGuard/PathGuardHub/users/），可用 PATHGUARD_USER_DIR 覆盖
+    // 数据默认落盘到系统应用数据目录（.../PathGuard/PathGuardHub/：pathguard.db + users/<userId>.json），可用 PATHGUARD_USER_DIR 覆盖
     QCoreApplication::setOrganizationName(QStringLiteral("PathGuard"));
     QCoreApplication::setApplicationName(QStringLiteral("PathGuardHub"));
 

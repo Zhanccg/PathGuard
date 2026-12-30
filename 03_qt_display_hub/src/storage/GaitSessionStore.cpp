@@ -157,6 +157,21 @@ QVariantList GaitSessionStore::recentSessions(const QString& userId, int limit) 
     return result;
 }
 
+bool GaitSessionStore::deleteUserSessions(const QString& userId) {
+    if (!db_.isOpen()) {
+        lastError_ = QStringLiteral("database is not open");
+        return false;
+    }
+    QSqlQuery q(db_);
+    q.prepare(QStringLiteral("DELETE FROM gait_sessions WHERE user_id = ?"));
+    q.addBindValue(userId);
+    if (!q.exec()) {
+        lastError_ = q.lastError().text();
+        return false;
+    }
+    return true;
+}
+
 QVariantMap GaitSessionStore::summary(const QString& userId) const {
     QVariantMap out;
     if (!db_.isOpen()) return out;
