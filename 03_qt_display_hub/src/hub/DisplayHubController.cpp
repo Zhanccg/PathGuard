@@ -435,9 +435,37 @@ void DisplayHubController::onAndroidUserSync(const QString& action,
     emit gaitHistoryChanged();
     if (android_ws_) {
         android_ws_->sendUserSyncAck(uid, true, current_user_place_count_, savedAt);
+        sendUserStats(uid);
     }
     qInfo() << "user_sync: saved" << filePath
             << "places=" << current_user_place_count_;
+}
+
+void DisplayHubController::sendUserStats(const QString& userId) {
+    if (!android_ws_) return;
+    const QString uid = resolvedGaitUserId(userId);
+    const QVariantMap s = (gait_store_ && gait_store_->isOpen())
+        ? gait_store_->summary(uid) : QVariantMap{};
+
+    auto numOrZero = [&s](const QString& key) -> double {
+        const QVariant v = s.value(key);
+        return (v.isValid() && !v.isNull()) ? v.toDouble() : 0.0;
+    };
+
+    QJsonObject gait;
+    gait["sessions"] = static_cast<int>(numOrZero(QStringLiteral("sessionCount")));
+    gait["totalSteps"] = static_cast<int>(s.value(QStringLiteral("totalSteps")).toLongLong());
+    gait["totalDistanceM"] = numOrZero(QStringLiteral("totalDistanceM"));
+    gait["totalDurationMs"] = static_cast<double>(
+        s.value(QStringLiteral("totalDurationMs")).toLongLong());
+    gait["meanStepLenM"] = numOrZero(QStringLiteral("meanStepLengthM"));
+    gait["meanCadenceSpm"] = numOrZero(QStringLiteral("meanCadenceSpm"));
+    gait["avgSpeedMps"] = numOrZero(QStringLiteral("avgSpeedMps"));
+    gait["stepLenCv"] = numOrZero(QStringLiteral("stepLenCv"));
+    const QVariant lastAt = s.value(QStringLiteral("lastSessionAtMs"));
+    gait["lastSessionAtMs"] = (lastAt.isValid() && !lastAt.isNull())
+        ? static_cast<double>(lastAt.toLongLong()) : 0.0;
+    android_ws_->sendUserStats(uid, gait);
 }
 
 // ---------------- 步态长期存储（导航会话级） ----------------
@@ -505,6 +533,7 @@ void DisplayHubController::endGaitSession(const QString& reason) {
                     << "cadence=" << rec.cadenceSpm
                     << "reason=" << reason;
             emit gaitHistoryChanged();
+            sendUserStats(rec.userId);
         } else {
             qWarning() << "gait session save failed:" << gait_store_->lastError();
         }

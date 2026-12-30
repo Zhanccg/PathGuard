@@ -1,4 +1,5 @@
 #include "network/AndroidWsHub.h"
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -170,6 +171,15 @@ void AndroidWsHub::sendUserSyncAck(const QString& userId, bool ok, int places,
     obj["ok"] = ok;
     obj["places"] = places;
     obj["serverSavedAt"] = static_cast<double>(serverSavedAt);
+    broadcastObject(obj);
+}
+
+void AndroidWsHub::sendUserStats(const QString& userId, const QJsonObject& gaitObj) {
+    QJsonObject obj;
+    obj["type"] = QStringLiteral("user_stats");
+    obj["userId"] = userId;
+    obj["ts"] = static_cast<double>(QDateTime::currentMSecsSinceEpoch());
+    obj["gait"] = gaitObj;
     broadcastObject(obj);
 }
 

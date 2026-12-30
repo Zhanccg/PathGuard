@@ -209,6 +209,7 @@ private:
                      bool speakNow);
     void publishNavState(bool immediate);
     void sendSceneMetaToAndroid();
+    void sendUserStats(const QString& userId);
     QString userDataDir() const;
     QString userProfilesDir() const;
     void applyCalibration(double xM, double yM, double yawRad);

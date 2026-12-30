@@ -183,7 +183,11 @@ QVariantMap GaitSessionStore::summary(const QString& userId) const {
         "      THEN SUM(step_length_mean_m * step_count) /"
         "           SUM(CASE WHEN step_length_mean_m IS NOT NULL THEN step_count ELSE 0 END)"
         "      ELSE NULL END,"
-        " AVG(cadence_spm), MAX(started_at)"
+        " AVG(cadence_spm), MAX(started_at),"
+        " COALESCE(SUM(duration_ms), 0),"
+        " AVG(CASE WHEN step_length_mean_m IS NOT NULL AND step_length_std_m IS NOT NULL"
+        "               AND step_length_mean_m > 0"
+        "          THEN step_length_std_m / step_length_mean_m END)"
         " FROM gait_sessions WHERE user_id = ?"));
     q.addBindValue(userId);
     if (!q.exec() || !q.next()) {
@@ -197,6 +201,12 @@ QVariantMap GaitSessionStore::summary(const QString& userId) const {
     out[QStringLiteral("meanStepLengthM")] = q.isNull(3) ? QVariant() : q.value(3);
     out[QStringLiteral("meanCadenceSpm")] = q.isNull(4) ? QVariant() : q.value(4);
     out[QStringLiteral("lastSessionAtMs")] = q.isNull(5) ? QVariant() : q.value(5);
+    const qint64 totalDurationMs = q.value(6).toLongLong();
+    const double totalDistanceM = out.value(QStringLiteral("totalDistanceM")).toDouble();
+    out[QStringLiteral("totalDurationMs")] = totalDurationMs;
+    out[QStringLiteral("avgSpeedMps")] =
+        totalDurationMs > 0 ? totalDistanceM / (totalDurationMs / 1000.0) : 0.0;
+    out[QStringLiteral("stepLenCv")] = q.isNull(7) ? 0.0 : q.value(7).toDouble();
     return out;
 }
 

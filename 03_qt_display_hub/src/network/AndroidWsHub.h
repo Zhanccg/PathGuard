@@ -41,6 +41,9 @@ public slots:
     void sendUserSyncAck(const QString& userId, bool ok, int places,
                          qint64 serverSavedAt);
 
+    // PC -> Android：用户步态统计摘要（契约 04 扩展 user_stats）
+    void sendUserStats(const QString& userId, const QJsonObject& gaitObj);
+
 signals:
     // Android -> PC：契约 04 cmd / phone_imu
     void clientCmdReceived(const QString& action, const QJsonObject& payload);

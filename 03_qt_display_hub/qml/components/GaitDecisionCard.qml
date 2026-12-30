@@ -13,20 +13,6 @@ Item {
     property int sampleSeq: 0
     property var trendSessions: []
 
-    readonly property var activityOrder: [
-        "walk", "slow_walk", "short_step", "turn", "stop", "shake", "start_stop", "unknown"
-    ]
-    readonly property var activityColors: ({
-        "walk": "#00E676",
-        "slow_walk": "#26C6DA",
-        "short_step": "#FFD54F",
-        "turn": "#B388FF",
-        "stop": "#78909C",
-        "shake": "#FF7043",
-        "start_stop": "#4DB6AC",
-        "unknown": "#455A64"
-    })
-
     // 仅用于前端显示：轻微放大原始信号的杂乱感，突出清洗前后对比
     function rawJitter(seq) {
         var x = Math.sin(seq * 12.9898) * 43758.5453
@@ -41,17 +27,8 @@ Item {
         var arr = []
         for (var i = rows.length - 1; i >= 0; --i) {
             var r = rows[i]
-            var act = r.activityMs ? r.activityMs : {}
-            var total = 0
-            for (var k in act) {
-                var v = Number(act[k])
-                if (isFinite(v) && v > 0) total += v
-            }
             arr.push({
                 mean: r.stepLengthMeanM,
-                std: r.stepLengthStdM,
-                activity: act,
-                activityTotal: total,
                 startedAt: r.startedAtMs
             })
         }
@@ -199,9 +176,11 @@ Item {
 
         var padL = 44
         var padR = 10
-        var padT = 4
-        var padB = 4
+        var padT = 6
+        var padB = 6
         var plotW = w - padL - padR
+        var plotH = h - padT - padB
+        var bottom = padT + plotH
         var data = root.trendSessions
         var n = data.length
 
@@ -210,24 +189,16 @@ Item {
             ctx.font = "13px sans-serif"
             ctx.textAlign = "center"
             ctx.textBaseline = "middle"
-            ctx.fillText("暂无步态记录（完成一次导航后生成）", padL + plotW / 2, h / 2)
+            ctx.fillText("暂无步长均值记录（完成一次导航后生成）", padL + plotW / 2, h / 2)
             return
         }
-
-        var totalH = h - padT - padB
-        var gap = 12
-        var upperH = (totalH - gap) * 0.56
-        var lowerH = totalH - gap - upperH
-        var upperBottom = padT + upperH
-        var lowerTop = upperBottom + gap
-        var lowerBottom = lowerTop + lowerH
 
         var stepX = plotW / n
         var cxOf = function(i) {
             return padL + stepX * (i + 0.5)
         }
 
-        // ---------- 上半部：步长均值趋势 (0.2 ~ 1.0 m) ----------
+        // 步长均值趋势 (0.2 ~ 1.0 m)
         var minM = 0.2
         var maxM = 1.0
 
@@ -237,7 +208,7 @@ Item {
         ctx.textBaseline = "middle"
         var mTicks = [0.4, 0.6, 0.8, 1.0]
         for (var t = 0; t < mTicks.length; ++t) {
-            var ty = upperBottom - ((mTicks[t] - minM) / (maxM - minM)) * upperH
+            var ty = bottom - ((mTicks[t] - minM) / (maxM - minM)) * plotH
             ctx.strokeStyle = "#2A3C5A"
             ctx.beginPath()
             ctx.moveTo(padL, ty)
@@ -249,10 +220,9 @@ Item {
 
         var mToY = function(v) {
             var c = Math.max(minM, Math.min(maxM, Number(v)))
-            return upperBottom - ((c - minM) / (maxM - minM)) * upperH
+            return bottom - ((c - minM) / (maxM - minM)) * plotH
         }
 
-        // 步长均值折线 + 标准差竖线 + 数据点
         ctx.strokeStyle = root.meanColor
         ctx.lineWidth = 2
         ctx.lineJoin = "round"
@@ -278,61 +248,10 @@ Item {
             if (!root.hasNumber(data[p].mean)) continue
             var px = cxOf(p)
             var py = mToY(data[p].mean)
-
-            if (root.hasNumber(data[p].std) && Number(data[p].std) > 0) {
-                var stdM = Number(data[p].std)
-                var hiY = mToY(Number(data[p].mean) + stdM)
-                var loY = mToY(Number(data[p].mean) - stdM)
-                ctx.strokeStyle = "rgba(79, 195, 247, 0.55)"
-                ctx.lineWidth = 1
-                ctx.beginPath()
-                ctx.moveTo(px, hiY)
-                ctx.lineTo(px, loY)
-                ctx.moveTo(px - 4, hiY)
-                ctx.lineTo(px + 4, hiY)
-                ctx.moveTo(px - 4, loY)
-                ctx.lineTo(px + 4, loY)
-                ctx.stroke()
-            }
-
             ctx.fillStyle = root.meanColor
             ctx.beginPath()
             ctx.arc(px, py, 3.5, 0, Math.PI * 2)
             ctx.fill()
-        }
-
-        // ---------- 下半部：行走方式占比堆叠柱 ----------
-        ctx.lineWidth = 1
-        ctx.font = "11px sans-serif"
-        ctx.textAlign = "right"
-        ctx.textBaseline = "middle"
-        var rTicks = [0.25, 0.5, 0.75, 1.0]
-        for (var r = 0; r < rTicks.length; ++r) {
-            var ry = lowerBottom - rTicks[r] * lowerH
-            ctx.strokeStyle = "#2A3C5A"
-            ctx.beginPath()
-            ctx.moveTo(padL, ry)
-            ctx.lineTo(padL + plotW, ry)
-            ctx.stroke()
-            ctx.fillStyle = "#8892B0"
-            ctx.fillText((rTicks[r] * 100).toFixed(0) + "%", padL - 4, ry)
-        }
-
-        var barW = Math.max(3, Math.min(28, stepX * 0.62))
-        for (var s = 0; s < n; ++s) {
-            var total = data[s].activityTotal
-            if (!(total > 0)) continue
-            var bx = cxOf(s) - barW / 2
-            var baseY = lowerBottom
-            for (var a = 0; a < root.activityOrder.length; ++a) {
-                var key = root.activityOrder[a]
-                var ms = Number(data[s].activity[key])
-                if (!(ms > 0)) continue
-                var bh = (ms / total) * lowerH
-                ctx.fillStyle = root.activityColors[key]
-                ctx.fillRect(bx, baseY - bh, barW, bh)
-                baseY -= bh
-            }
         }
     }
 
@@ -402,7 +321,7 @@ Item {
                 spacing: 10
 
                 Text {
-                    text: "用户步态趋势"
+                    text: "用户步态均值趋势"
                     color: "#FFFFFF"
                     font.pixelSize: 15
                     font.bold: true
@@ -415,31 +334,9 @@ Item {
                 }
                 Text { text: "步长均值 (m)"; color: "#A0B0D0"; font.pixelSize: 12 }
 
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
+                Item { Layout.fillWidth: true }
 
-                    Repeater {
-                        model: [
-                            ["walk", "行走"],
-                            ["slow_walk", "慢走"],
-                            ["short_step", "小碎步"],
-                            ["turn", "转身"],
-                            ["stop", "静止"],
-                            ["shake", "晃动"]
-                        ]
-                        Row {
-                            spacing: 3
-                            Rectangle {
-                                width: 8; height: 8
-                                radius: 2
-                                color: root.activityColors[modelData[0]]
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            Text { text: modelData[1]; color: "#A0B0D0"; font.pixelSize: 11 }
-                        }
-                    }
-                }
+                Text { text: "最近 " + root.trendSessions.length + " 次会话（旧 → 新）"; color: "#8892B0"; font.pixelSize: 11 }
             }
 
             Canvas {
