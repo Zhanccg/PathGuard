@@ -862,12 +862,22 @@ typedef struct {
     float pending_peak_span_g;
     uint8_t has_pending_peak;
 
+    /* Ungated legacy peak baseline & frame-gap detector (for frontend A/B comparison only) */
+    float raw_valley_min;
+    uint32_t raw_last_step_ms;
+    uint8_t has_raw_last_step;
+    uint32_t last_push_ms;
+    uint8_t has_last_push;
+
     /* Public outputs ready to serialize into UDP JSON */
     uint8_t mv;                 /* 1 = FORWARD walking, 0 = STATIC (stop / shake / turn) */
     float mvp;                  /* Latest P(FORWARD) probability in [0.0, 1.0] */
     uint32_t total_steps;       /* Cumulative anti-shake forward step counter */
     uint32_t last_step_ms;      /* Valid foot-strike timestamp (boot ms, 0 if none yet) */
     float last_step_span_g;     /* Latest valid step peak-to-valley |a| span (g, for Weinberg) */
+    uint32_t raw_steps;         /* Legacy ungated peak step counter (frontend A/B comparison) */
+    float clean_a;              /* Causal 3-point smoothed |a| (g, frontend A/B comparison) */
+    uint8_t gap_flag;           /* 0=normal (~20ms), 1=40ms single gap, 2=>40ms gap/timeout */
 } GaitStepTracker;
 
 static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {
@@ -894,11 +904,20 @@ static inline void gait_tracker_init(GaitStepTracker *tr, float threshold) {
     tr->pending_peak_span_g = 0.0f;
     tr->has_pending_peak = 0U;
 
+    tr->raw_valley_min = 1.0f;
+    tr->raw_last_step_ms = 0U;
+    tr->has_raw_last_step = 0U;
+    tr->last_push_ms = 0U;
+    tr->has_last_push = 0U;
+
     tr->mv = 0U;
     tr->mvp = 0.0f;
     tr->total_steps = 0U;
     tr->last_step_ms = 0U;
     tr->last_step_span_g = 0.0f;
+    tr->raw_steps = 0U;
+    tr->clean_a = 1.0f;
+    tr->gap_flag = 0U;
 }
 
 /* Call on IMU timeout (has_imu==0): freezes mv/mvp cleanly while PRESERVING total_steps & last_step_* */
@@ -910,8 +929,10 @@ static inline void gait_tracker_on_timeout(GaitStepTracker *tr) {
     tr->a_hist_cnt = 0U;
     tr->has_pending_peak = 0U;
     tr->pending_peak_span_g = 0.0f;
+    tr->has_last_push = 0U;
     tr->mv = 0U;
     tr->mvp = 0.0f;
+    tr->gap_flag = 2U;
 }
 
 /**
@@ -926,6 +947,22 @@ static inline uint8_t gait_tracker_push_50hz(
 ) {
     if (!tr) return 0U;
     uint8_t did_infer = 0U;
+
+    /* 0. Track inter-frame gap status (0=normal ~20ms, 1=31..45ms single miss, 2=>45ms gap) */
+    if (tr->has_last_push != 0U) {
+        const uint32_t dt_ms = now_ms - tr->last_push_ms;
+        if (dt_ms > 45U) {
+            tr->gap_flag = 2U;
+        } else if (dt_ms > 30U) {
+            tr->gap_flag = 1U;
+        } else {
+            tr->gap_flag = 0U;
+        }
+    } else {
+        tr->gap_flag = 0U;
+        tr->has_last_push = 1U;
+    }
+    tr->last_push_ms = now_ms;
 
     /* 1. Push sample into 50-frame circular buffer */
     tr->ax[tr->head] = ax;
@@ -978,7 +1015,7 @@ static inline uint8_t gait_tracker_push_50hz(
         }
     }
 
-    /* 3. Causal 3-point smoothed |a| + gated local peak detector */
+    /* 3. Causal 3-point smoothed |a| + ungated baseline & TinyML-gated peak detectors */
     float amag = gait_sqrtf(ax * ax + ay * ay + az * az);
     if (tr->a_hist_cnt == 0U) {
         tr->a_hist[0] = amag; tr->a_hist[1] = amag; tr->a_hist[2] = amag;
@@ -986,6 +1023,8 @@ static inline uint8_t gait_tracker_push_50hz(
         tr->sm_prev2 = amag;
         tr->sm_prev1 = amag;
         tr->valley_min = amag;
+        tr->raw_valley_min = amag;
+        tr->clean_a = amag;
         return did_infer;
     }
     tr->a_hist[0] = tr->a_hist[1];
@@ -993,13 +1032,28 @@ static inline uint8_t gait_tracker_push_50hz(
     tr->a_hist[2] = amag;
     if (tr->a_hist_cnt < 3U) tr->a_hist_cnt++;
     float sm_cur = (tr->a_hist[0] + tr->a_hist[1] + tr->a_hist[2]) * (1.0f / 3.0f);
+    tr->clean_a = sm_cur;
     if (sm_cur < tr->valley_min) tr->valley_min = sm_cur;
+    if (sm_cur < tr->raw_valley_min) tr->raw_valley_min = sm_cur;
 
     if (tr->a_hist_cnt >= 3U) {
         uint8_t is_peak = (uint8_t)((tr->sm_prev1 > tr->sm_prev2) && (tr->sm_prev1 >= sm_cur));
         if (is_peak && tr->sm_prev1 >= GAIT_PEAK_MIN_HEIGHT_G) {
-            float span = tr->sm_prev1 - tr->valley_min;
             uint32_t peak_ms = (now_ms >= 20U) ? (now_ms - 20U) : now_ms;
+
+            /* (A) Legacy ungated peak counter (for frontend Before-vs-After comparison only) */
+            float raw_span = tr->sm_prev1 - tr->raw_valley_min;
+            uint8_t raw_gap_ok = (uint8_t)(tr->has_raw_last_step == 0U ||
+                                           (peak_ms - tr->raw_last_step_ms) >= GAIT_MIN_STEP_INTERVAL_MS);
+            if (raw_span >= GAIT_PEAK_MIN_SPAN_G && raw_gap_ok) {
+                tr->raw_steps++;
+                tr->raw_last_step_ms = peak_ms;
+                tr->has_raw_last_step = 1U;
+                tr->raw_valley_min = sm_cur;
+            }
+
+            /* (B) TinyML-gated anti-shake peak counter (drives real navigation & localization) */
+            float span = tr->sm_prev1 - tr->valley_min;
             uint8_t gap_ok = (uint8_t)(tr->has_last_step == 0U ||
                                        (peak_ms - tr->last_step_ms) >= GAIT_MIN_STEP_INTERVAL_MS);
             if (span >= GAIT_PEAK_MIN_SPAN_G && gap_ok) {

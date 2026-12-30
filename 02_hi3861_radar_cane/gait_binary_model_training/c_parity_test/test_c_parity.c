@@ -40,10 +40,11 @@ int main(void) {
             (uint32_t)(i * 20)
         );
     }
-    printf("Tracker smoke: sizeof=%u B  infer_calls=%u  mv=%u  mvp=%.4f  steps=%u  step_ts=%u  step_span=%.3f\n",
+    printf("Tracker smoke: sizeof=%u B  infer_calls=%u  mv=%u  mvp=%.4f  steps=%u  step_ts=%u  step_span=%.3f  raw_steps=%u  clean_a=%.3f  gap_flag=%u\n",
            (unsigned int)sizeof(GaitStepTracker), infer_calls,
            (unsigned int)tr.mv, (double)tr.mvp, (unsigned int)tr.total_steps,
-           (unsigned int)tr.last_step_ms, (double)tr.last_step_span_g);
+           (unsigned int)tr.last_step_ms, (double)tr.last_step_span_g,
+           (unsigned int)tr.raw_steps, (double)tr.clean_a, (unsigned int)tr.gap_flag);
     gait_tracker_on_timeout(&tr);
 
     if (max_err < 1e-3f && mismatch_cls == 0) {

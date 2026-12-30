@@ -63,6 +63,9 @@ extern void ms60_radar_get_diag(uint32_t *out_rx_bytes, uint32_t *out_ok_frames,
 #define CANE_ALERT_SELFTEST_MS      150U            /* 开机蜂鸣器自检时长 (ms)：上电“滴”一声确认 IO14->BP 接线正常，0=关闭 */
 #define CANE_ENABLE_GAIT_MODEL      1               /* 1=开启 Hi3861 端侧随机森林步态门控与抗晃动计步, 0=关闭 */
 #define CANE_GAIT_THRESHOLD         GAIT_DEFAULT_THRESHOLD /* 与 deploy_config.json / gait_binary_model.h 严格统一 */
+#define CANE_ENABLE_YAW_STABILIZER  1               /* 1=开启开机自动归零(0.0°起步) + 静止ZUPT防漂移锁向 */
+#define CANE_YAW_MOUNT_OFFSET_DEG   0.0f            /* 固定安装水平偏角补偿 (deg, 顺时针偏填正/逆时针偏填负, 正装填 0.0f) */
+#define CANE_YAW_INVERT_SIGN        0               /* 1=若左转时地图向右转则翻转 yaw/gz 符号, 0=正常正装(左正右负) */
 
 /* ==================== 2. 板载 OLED 驱动声明与跨线程共享状态 ==================== */
 #if CANE_ENABLE_OLED_SHOW
@@ -99,6 +102,134 @@ static volatile int s_wifi_ready = 0;               /* 1=已拿到 DHCP IP 且 U
 static volatile uint32_t s_udp_fail_streak = 0U;    /* 主线程统计的连续 UDP 发送失败次数，超限通知 Wi-Fi 线程重连 */
 #if CANE_ENABLE_GAIT_MODEL
 static GaitStepTracker s_gait_tracker;              /* 静态 BSS 分配 (~1.3KB)，不占用主线程栈 */
+#endif
+
+#if CANE_ENABLE_YAW_STABILIZER
+/* 航向开机自动归零 + 静止 ZUPT 零漂消除器（消除开机大偏角跳变与 6 轴慢漂） */
+#define CANE_YAW_ZERO_SAMPLES       30U             /* 开机前 30 帧 (0.6s) 自动锁定起始朝向为 0.0° */
+#define CANE_YAW_STILL_LOCK_MS      200U            /* 连续静止 >=200ms 后启动 ZUPT 零漂估计并锁向 */
+#define CANE_YAW_STILL_RATE_DPS     2.2f            /* 静止判定角速度上限 (deg/s) */
+#define CANE_YAW_DRIFT_CLAMP_DPS    2.0f            /* 陀螺零漂补偿限幅 (deg/s) */
+
+typedef struct {
+    uint8_t zero_done;                              /* 1=已完成开机零点归零 */
+    uint8_t zero_samples;                           /* 归零阶段累计帧数 */
+    float zero_ref_yaw;                             /* 归零首帧参考角，防 ±180° 跨越平均出错 */
+    float zero_delta_sum;                           /* 相对首帧的展开偏移累计 */
+    uint8_t has_prev;                               /* 是否已记录上一帧 raw_yaw */
+    float prev_raw_yaw;                             /* 上一帧原始 yaw (deg) */
+    uint32_t prev_ms;                               /* 上一帧毫秒时间戳 */
+    uint32_t still_ms;                              /* 连续静止计时 (ms) */
+    uint32_t bias_cnt;                              /* ZUPT 零漂校准样本计数 */
+    float drift_dps;                                /* 在线估计的航向慢漂速率 (deg/s) */
+    float corr_yaw_deg;                             /* 稳定后的输出偏航角 [-180, +180] */
+} CaneYawStabilizer;
+
+static CaneYawStabilizer s_yaw_stab;
+
+static float cane_fabsf(float x) {
+    return (x < 0.0f) ? -x : x;
+}
+
+static float cane_wrap_deg_180(float deg) {
+    while (deg > 180.0f) {
+        deg -= 360.0f;
+    }
+    while (deg <= -180.0f) {
+        deg += 360.0f;
+    }
+    return deg;
+}
+
+static void cane_yaw_stab_init(CaneYawStabilizer *st) {
+    memset(st, 0, sizeof(*st));
+    st->corr_yaw_deg = cane_wrap_deg_180(CANE_YAW_MOUNT_OFFSET_DEG);
+}
+
+static void cane_yaw_stab_on_timeout(CaneYawStabilizer *st) {
+    /* 断流重连时保留当前航向与已学零漂，仅清空相邻帧差分状态，避免跳变 */
+    st->has_prev = 0U;
+    st->still_ms = 0U;
+}
+
+static float cane_yaw_stab_update(CaneYawStabilizer *st,
+                                  float raw_yaw_deg, float gz_deg_s,
+                                  float ax_g, float ay_g, float az_g,
+                                  uint8_t mv, uint32_t now_ms) {
+#if CANE_YAW_INVERT_SIGN
+    raw_yaw_deg = -raw_yaw_deg;
+    gz_deg_s = -gz_deg_s;
+#endif
+    /* 1. 开机 0.6s 自动零点归零：首包即输出 0.0° (+固定安装偏角)，消除开机跳变 */
+    if (st->zero_done == 0U) {
+        if (st->zero_samples == 0U) {
+            st->zero_ref_yaw = raw_yaw_deg;
+            st->zero_delta_sum = 0.0f;
+        } else {
+            st->zero_delta_sum += cane_wrap_deg_180(raw_yaw_deg - st->zero_ref_yaw);
+        }
+        st->zero_samples++;
+        st->prev_raw_yaw = raw_yaw_deg;
+        st->prev_ms = now_ms;
+        st->has_prev = 1U;
+        if (st->zero_samples >= CANE_YAW_ZERO_SAMPLES) {
+            const float avg_zero = cane_wrap_deg_180(
+                st->zero_ref_yaw + st->zero_delta_sum / (float)st->zero_samples);
+            st->corr_yaw_deg = cane_wrap_deg_180((raw_yaw_deg - avg_zero) + CANE_YAW_MOUNT_OFFSET_DEG);
+            st->zero_done = 1U;
+            printf("[PathGuard] yaw auto-zero locked: raw_zero=%.2f deg -> out=%.2f deg\r\n",
+                   (double)avg_zero, (double)st->corr_yaw_deg);
+        } else {
+            st->corr_yaw_deg = cane_wrap_deg_180(CANE_YAW_MOUNT_OFFSET_DEG);
+        }
+        return st->corr_yaw_deg;
+    }
+
+    /* 2. 断流恢复首帧仅对齐差分参考，不做大跳变 */
+    if (st->has_prev == 0U) {
+        st->prev_raw_yaw = raw_yaw_deg;
+        st->prev_ms = now_ms;
+        st->has_prev = 1U;
+        return st->corr_yaw_deg;
+    }
+
+    const uint32_t dt_ms = now_ms - st->prev_ms;
+    const float raw_dy = cane_wrap_deg_180(raw_yaw_deg - st->prev_raw_yaw);
+    st->prev_raw_yaw = raw_yaw_deg;
+    st->prev_ms = now_ms;
+
+    if (dt_ms == 0U || dt_ms > 500U) {
+        return st->corr_yaw_deg;
+    }
+
+    const float dt_s = (float)dt_ms * 0.001f;
+    const float inst_dps = raw_dy / dt_s;
+    const float amag_sq = ax_g * ax_g + ay_g * ay_g + az_g * az_g;
+    const bool kin_still = (mv == 0U) &&
+                           (cane_fabsf(gz_deg_s) < CANE_YAW_STILL_RATE_DPS) &&
+                           (cane_fabsf(inst_dps) < CANE_YAW_STILL_RATE_DPS) &&
+                           (amag_sq > 0.91f && amag_sq < 1.09f);
+
+    if (kin_still) {
+        st->still_ms += dt_ms;
+        if (st->still_ms >= CANE_YAW_STILL_LOCK_MS) {
+            /* 确认静止：在线跟踪 6 轴慢漂速率，同时锁死输出 yaw 杜绝静止漂移 */
+            st->bias_cnt++;
+            const float alpha = (st->bias_cnt < 30U) ? (1.0f / (float)st->bias_cnt) : 0.03f;
+            float next_bias = (1.0f - alpha) * st->drift_dps + alpha * inst_dps;
+            if (next_bias > CANE_YAW_DRIFT_CLAMP_DPS) next_bias = CANE_YAW_DRIFT_CLAMP_DPS;
+            if (next_bias < -CANE_YAW_DRIFT_CLAMP_DPS) next_bias = -CANE_YAW_DRIFT_CLAMP_DPS;
+            st->drift_dps = next_bias;
+            return st->corr_yaw_deg;
+        }
+    } else {
+        st->still_ms = 0U;
+    }
+
+    /* 行进或转弯态：扣减在线标定的慢漂速率后平滑积分 */
+    st->corr_yaw_deg = cane_wrap_deg_180(st->corr_yaw_deg + (raw_dy - st->drift_dps * dt_s));
+    return st->corr_yaw_deg;
+}
 #endif
 
 /* ==================== 3. 可选：JY61P 一次性提速脚本（默认关闭） ==================== */
@@ -141,19 +272,22 @@ static int cane_append_radar_angle_json(char *json_buf, size_t buf_size, int bas
 }
 
 #if CANE_ENABLE_GAIT_MODEL
-/* 在契约 02 JSON 末尾 '}' 前安全追加端侧步态门控、累计步数、有效落脚时间戳与单步峰谷差：
- * ,"mv":<0|1>,"mvp":<0.00>,"steps":<u32>,"step_ts":<u32 ms>,"step_span":<0.000 g> */
+/* 在契约 02 JSON 末尾 '}' 前安全追加端侧步态门控、有效步事件及处理前后同通道对比字段：
+ * ,"mv":<0|1>,"mvp":<0.00>,"steps":<u32>,"step_ts":<u32 ms>,"step_span":<0.000 g>,"raw_steps":<u32>,"clean_a":<0.000 g>,"gap_flag":<0|1|2> */
 static int cane_append_gait_json(char *json_buf, size_t buf_size, int base_len,
                                  uint8_t mv, float mvp, uint32_t steps,
-                                 uint32_t step_ts_ms, float step_span_g) {
+                                 uint32_t step_ts_ms, float step_span_g,
+                                 uint32_t raw_steps, float clean_a_g, uint8_t gap_flag) {
     if (json_buf == NULL || base_len <= 1 || (size_t)base_len >= buf_size || json_buf[base_len - 1] != '}') {
         return base_len;
     }
     const size_t remain = buf_size - (size_t)(base_len - 1);
     const int extra = snprintf(&json_buf[base_len - 1], remain,
-                               ",\"mv\":%u,\"mvp\":%.2f,\"steps\":%u,\"step_ts\":%u,\"step_span\":%.3f}",
+                               ",\"mv\":%u,\"mvp\":%.2f,\"steps\":%u,\"step_ts\":%u,\"step_span\":%.3f,"
+                               "\"raw_steps\":%u,\"clean_a\":%.3f,\"gap_flag\":%u}",
                                (unsigned int)mv, (double)mvp, (unsigned int)steps,
-                               (unsigned int)step_ts_ms, (double)step_span_g);
+                               (unsigned int)step_ts_ms, (double)step_span_g,
+                               (unsigned int)raw_steps, (double)clean_a_g, (unsigned int)gap_flag);
     if (extra < 0 || (size_t)extra >= remain) {
         json_buf[base_len - 1] = '}';
         json_buf[base_len] = '\0';
@@ -399,6 +533,9 @@ static void cane_main_task(void *arg) {
     uint32_t gait_infer_max_us = 0U;
     uint64_t gait_infer_sum_us = 0ULL;
 #endif
+#if CANE_ENABLE_YAW_STABILIZER
+    cane_yaw_stab_init(&s_yaw_stab);
+#endif
 
     uint8_t rx_buf[64];                             /* UART2 单次读取临时缓冲 */
     char json_buf[320];                             /* 契约 JSON 序列化缓冲（含 ang + 步态 5 扩展字段约 215B） */
@@ -493,17 +630,45 @@ static void cane_main_task(void *arg) {
         }
 #endif
 
+#if CANE_ENABLE_YAW_STABILIZER
+        /* 3.6 端侧航向归零与静止 ZUPT 防漂移（不改写 pkt.yaw_deg 原始解析缓冲，打包到副本 tx_pkt 上报） */
+        CaneUdpPacket tx_pkt = pkt;
+        if (pkt.has_imu == 1U) {
+#if CANE_ENABLE_GAIT_MODEL
+            const uint8_t cur_mv = s_gait_tracker.mv;
+#else
+            const uint8_t cur_mv = 0U;
+#endif
+            tx_pkt.yaw_deg = cane_yaw_stab_update(&s_yaw_stab,
+                                                  pkt.yaw_deg, pkt.gz_deg_s,
+                                                  pkt.ax_g, pkt.ay_g, pkt.az_g,
+                                                  cur_mv, now_ms);
+#if CANE_YAW_INVERT_SIGN
+            tx_pkt.gz_deg_s = -pkt.gz_deg_s;
+#endif
+        } else {
+            cane_yaw_stab_on_timeout(&s_yaw_stab);
+        }
+#else
+        CaneUdpPacket tx_pkt = pkt;
+#endif
+
         /* 4. 递增包序号、打上时间戳、序列化为契约 02 JSON 并追加雷达角度与端侧步态字段 */
         pkt.seq++;
         pkt.ts_ms = now_ms;
-        const int base_json_len = cane_packet_to_json(&pkt, json_buf, sizeof(json_buf));
+        tx_pkt.seq = pkt.seq;
+        tx_pkt.ts_ms = now_ms;
+        const int base_json_len = cane_packet_to_json(&tx_pkt, json_buf, sizeof(json_buf));
         const int ang_json_len = cane_append_radar_angle_json(json_buf, sizeof(json_buf), base_json_len, radar_ang_deg);
 #if CANE_ENABLE_GAIT_MODEL
         const int json_len = cane_append_gait_json(json_buf, sizeof(json_buf), ang_json_len,
                                                    s_gait_tracker.mv, s_gait_tracker.mvp,
                                                    s_gait_tracker.total_steps,
                                                    s_gait_tracker.last_step_ms,
-                                                   s_gait_tracker.last_step_span_g);
+                                                   s_gait_tracker.last_step_span_g,
+                                                   s_gait_tracker.raw_steps,
+                                                   s_gait_tracker.clean_a,
+                                                   s_gait_tracker.gap_flag);
 #else
         const int json_len = ang_json_len;
 #endif
@@ -534,9 +699,9 @@ static void cane_main_task(void *arg) {
             s_disp_snap.ay_g = pkt.ay_g;
             s_disp_snap.az_g = pkt.az_g;
             s_disp_snap.gz_deg_s = pkt.gz_deg_s;
-            s_disp_snap.roll_deg = pkt.roll_deg;
-            s_disp_snap.pitch_deg = pkt.pitch_deg;
-            s_disp_snap.yaw_deg = pkt.yaw_deg;
+            s_disp_snap.roll_deg = tx_pkt.roll_deg;
+            s_disp_snap.pitch_deg = tx_pkt.pitch_deg;
+            s_disp_snap.yaw_deg = tx_pkt.yaw_deg;
             (void)osMutexRelease(s_disp_mutex);
         }
 #endif

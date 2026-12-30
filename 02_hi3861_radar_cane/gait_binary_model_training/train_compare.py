@@ -766,47 +766,59 @@ def run_loso_cv(records: List[SessionRecord], deadzone_std: float = 0.025) -> di
             "folds": fold_rows,
         }
 
-    # Single-subject fallback: honest status + leak-free nested Leave-One-Session-Out
+    # Single-subject fallback: honest status + leak-free nested Leave-One-Session-Out (grouped by session_id)
     print(
         f"\n[LOSO] 当前数据集仅包含 1 名受试者 ({subjects})，无法执行跨人 LOSO（补齐 S02~S04 后将自动激活）。\n"
         f"       现同步执行【嵌套式留一场次交叉验证 (Nested Leave-One-Session-Out)】，验证集内选阈值、测试场次零泄漏..."
     )
+    by_session: Dict[str, List[SessionRecord]] = {}
+    for r in records:
+        by_session.setdefault(r.session_id, []).append(r)
+
+    def _slice_sess_list(recs: List[SessionRecord]) -> np.ndarray:
+        xs = []
+        for r in recs:
+            X, _ = slice_windows_from_df(r.df_50hz, WIN_SIZE, STRIDE_SIZE, trim_edge_sec=0.0)
+            if r.binary_label == 1 and len(X):
+                X = X[X[:, 0] >= deadzone_std]
+            if len(X):
+                xs.append(X)
+        return np.vstack(xs) if xs else np.empty((0, NUM_FEATURES), dtype=np.float32)
+
     sess_rows = []
-    for idx, test_rec in enumerate(records):
-        other_recs = [r for j, r in enumerate(records) if j != idx]
-        # Split other_recs into inner Train / Val by session
-        by_act: Dict[str, List[SessionRecord]] = {}
-        for r in other_recs:
-            by_act.setdefault(r.activity, []).append(r)
+    for test_sid in sorted(by_session.keys()):
+        test_recs = by_session[test_sid]
+        act_te = test_recs[0].activity
+        lbl_te = test_recs[0].binary_label
+        subj_te = test_recs[0].subject_id
+        other_sids = [sid for sid in sorted(by_session.keys()) if sid != test_sid]
+
+        by_act_sids: Dict[str, List[str]] = {}
+        for sid in other_sids:
+            by_act_sids.setdefault(by_session[sid][0].activity, []).append(sid)
+
         X_tr_l, y_tr_l, X_va_l, y_va_l, act_va_l = [], [], [], [], []
-        for act, grp in by_act.items():
-            if len(grp) >= 2:
-                for r in grp[:-1]:
-                    X, _ = slice_windows_from_df(r.df_50hz, WIN_SIZE, STRIDE_SIZE)
-                    if r.binary_label == 1:
-                        X = X[X[:, 0] >= deadzone_std]
+        for act, sids in by_act_sids.items():
+            lbl = by_session[sids[0]][0].binary_label
+            if len(sids) >= 2:
+                for sid in sids[:-1]:
+                    X = _slice_sess_list(by_session[sid])
                     if len(X):
                         X_tr_l.append(X)
-                        y_tr_l.append(np.full(len(X), r.binary_label, dtype=np.int32))
-                r_v = grp[-1]
-                Xv, _ = slice_windows_from_df(r_v.df_50hz, WIN_SIZE, STRIDE_SIZE)
-                if r_v.binary_label == 1:
-                    Xv = Xv[Xv[:, 0] >= deadzone_std]
+                        y_tr_l.append(np.full(len(X), lbl, dtype=np.int32))
+                Xv = _slice_sess_list(by_session[sids[-1]])
                 if len(Xv):
                     X_va_l.append(Xv)
-                    y_va_l.append(np.full(len(Xv), r_v.binary_label, dtype=np.int32))
+                    y_va_l.append(np.full(len(Xv), lbl, dtype=np.int32))
                     act_va_l.extend([act] * len(Xv))
             else:
-                r0 = grp[0]
-                X, _ = slice_windows_from_df(r0.df_50hz, WIN_SIZE, STRIDE_SIZE)
-                if r0.binary_label == 1:
-                    X = X[X[:, 0] >= deadzone_std]
+                X = _slice_sess_list(by_session[sids[0]])
                 if len(X) >= 4:
                     c = int(len(X) * 0.7)
                     X_tr_l.append(X[:c])
-                    y_tr_l.append(np.full(c, r0.binary_label, dtype=np.int32))
+                    y_tr_l.append(np.full(c, lbl, dtype=np.int32))
                     X_va_l.append(X[c:])
-                    y_va_l.append(np.full(len(X) - c, r0.binary_label, dtype=np.int32))
+                    y_va_l.append(np.full(len(X) - c, lbl, dtype=np.int32))
                     act_va_l.extend([act] * (len(X) - c))
         X_tr = np.vstack(X_tr_l)
         y_tr = np.concatenate(y_tr_l)
@@ -820,18 +832,16 @@ def run_loso_cv(records: List[SessionRecord], deadzone_std: float = 0.025) -> di
         rf.fit(X_tr, y_tr)
         val_res = select_threshold_on_val(rf, X_va, y_va, act_va, deadzone_std)
 
-        X_te, _ = slice_windows_from_df(test_rec.df_50hz, WIN_SIZE, STRIDE_SIZE)
-        if test_rec.binary_label == 1:
-            X_te = X_te[X_te[:, 0] >= deadzone_std]
-        y_te = np.full(len(X_te), test_rec.binary_label, dtype=np.int32)
+        X_te = _slice_sess_list(test_recs)
+        y_te = np.full(len(X_te), lbl_te, dtype=np.int32)
         _, probs_dz, _ = _predict_probs_with_deadzone(rf, X_te, deadzone_std)
         pred = (probs_dz >= val_res["val_threshold"]).astype(np.int32)
         acc = round(float(np.mean(pred == y_te)) * 100.0, 2) if len(y_te) else 0.0
         sess_rows.append({
-            "test_session": test_rec.session_id,
-            "subject_id": test_rec.subject_id,
-            "activity": test_rec.activity,
-            "binary_label": test_rec.binary_label,
+            "test_session": test_sid,
+            "subject_id": subj_te,
+            "activity": act_te,
+            "binary_label": lbl_te,
             "inner_val_threshold": val_res["val_threshold"],
             "test_windows": int(len(y_te)),
             "session_acc_pct": acc,
@@ -975,9 +985,102 @@ def save_ppt_figures(
     plt.close(fig)
 
 
+def load_three_way_from_split_manifest(
+    manifest_path: Path,
+    deadzone_std: float = 0.025,
+) -> Tuple[dict, dict, dict, List[SessionRecord], str, dict]:
+    """Load pre-cleaned gap-free segments strictly honoring locked split_manifest.csv (zero session leakage)."""
+    with manifest_path.open("r", encoding="utf-8-sig") as f:
+        df_m = pd.read_csv(f)
+
+    base_dir = manifest_path.parent
+    buckets = {
+        sp: {"X": [], "y": [], "act": [], "group": [], "raw": [], "subj": []}
+        for sp in ("train", "val", "test")
+    }
+    split_manifest = {"train": [], "val": [], "test": []}
+    records: List[SessionRecord] = []
+    dropped_pauses = 0
+
+    for _, row in df_m.iterrows():
+        sp = str(row["split"]).strip().lower()
+        usage = str(row.get("usage", "classification")).strip().lower()
+        if sp not in buckets or usage != "classification":
+            continue
+        seg_path = base_dir / str(row["clean_file"]).strip()
+        with seg_path.open("r", encoding="utf-8-sig") as f:
+            df_seg = pd.read_csv(f)
+        act = str(row["activity"]).strip().lower()
+        subj = str(row["subject_id"]).strip()
+        sess = str(row["session_id"]).strip()
+        label = int(row["binary_label"])
+
+        # Segments are already split at >40ms gaps; slice strictly within each continuous segment
+        X, raw = slice_windows_from_df(df_seg, WIN_SIZE, STRIDE_SIZE, trim_edge_sec=0.0)
+        if len(X) == 0:
+            continue
+        if label == 1:
+            keep = X[:, 0] >= deadzone_std
+            dropped_pauses += int(np.sum(~keep))
+            X = X[keep]
+            raw = raw[keep]
+            if len(X) == 0:
+                continue
+
+        b = buckets[sp]
+        b["X"].append(X)
+        b["raw"].append(raw)
+        b["y"].append(np.full(len(X), label, dtype=np.int32))
+        b["act"].extend([act] * len(X))
+        b["group"].extend([sess] * len(X))
+        b["subj"].extend([subj] * len(X))
+        split_manifest[sp].append({
+            "segment_id": str(row["segment_id"]),
+            "session_id": sess,
+            "subject_id": subj,
+            "activity": act,
+            "windows": int(len(X)),
+        })
+        records.append(SessionRecord(
+            csv_path=str(seg_path),
+            subject_id=subj,
+            session_id=sess,
+            activity=act,
+            binary_label=label,
+            df_50hz=df_seg,
+        ))
+
+    def _fin(b):
+        if not b["X"]:
+            raise SystemExit(f"split_manifest.csv ({manifest_path}) 中某分组无有效滑窗！")
+        return {
+            "X": np.vstack(b["X"]).astype(np.float32),
+            "y": np.concatenate(b["y"]).astype(np.int32),
+            "act": np.array(b["act"]),
+            "group": np.array(b["group"]),
+            "subj": np.array(b["subj"]),
+            "raw": np.concatenate(b["raw"], axis=0).astype(np.float32),
+        }
+
+    tr, va, te = _fin(buckets["train"]), _fin(buckets["val"]), _fin(buckets["test"])
+    assert len(set(tr["group"]) & set(va["group"])) == 0, "Train/Val session leakage detected!"
+    assert len(set(tr["group"]) & set(te["group"])) == 0, "Train/Test session leakage detected!"
+    assert len(set(va["group"]) & set(te["group"])) == 0, "Val/Test session leakage detected!"
+
+    split_desc = f"数据清洗后锁定分组 (split_manifest: {manifest_path.name})"
+    print(
+        f"[SPLIT] {split_desc} (自动剔除走路段停顿静止窗={dropped_pauses})\n"
+        f"        Train windows={len(tr['y']):4d} (向前走={int(tr['y'].sum())}, 原地={int((tr['y']==0).sum())})\n"
+        f"        Val   windows={len(va['y']):4d} (向前走={int(va['y'].sum())}, 原地={int((va['y']==0).sum())})  <-- 仅用于选阈值与选模型\n"
+        f"        Test  windows={len(te['y']):4d} (向前走={int(te['y'].sum())}, 原地={int((te['y']==0).sum())})  <-- 严格锁定盲测，禁止调参"
+    )
+    return tr, va, te, records, split_desc, split_manifest
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="PathGuard 轻量二分类步态三划分训练、LOSO 验证与 Hi3861 统一配置导出工具")
     ap.add_argument("--data-dir", default="./data/raw", help="采集的原始 CSV 目录")
+    ap.add_argument("--split-manifest", default=None, help="可选：由 prepare_dataset.py 生成的锁定分组清单 (split_manifest.csv)")
     ap.add_argument("--out-dir", default="./results", help="模型/图表/C头文件/统一配置输出目录")
     ap.add_argument("--test-subject", default=None, help="可选：指定某位受试者（如 S02）做严格跨人三划分盲测")
     ap.add_argument("--deadzone-std", type=float, default=0.025, help="静止低幅值死区阈值 (g)")
@@ -997,18 +1100,23 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     watermark = ""
 
-    if args.synthetic_demo:
-        data_dir = out_dir / "synthetic_raw" / "raw"
-        generate_synthetic_demo_csvs(data_dir)
-        watermark = "SYNTHETIC_DEMO"
-        print(f"[DEMO] 已在 {data_dir} 生成 4 人 8 场景模拟 50Hz CSV 与标注清单（仅供验证代码通路）")
+    if args.split_manifest:
+        tr, va, te, records, split_desc, split_manifest = load_three_way_from_split_manifest(
+            Path(args.split_manifest), deadzone_std=args.deadzone_std
+        )
     else:
-        data_dir = Path(args.data_dir)
+        if args.synthetic_demo:
+            data_dir = out_dir / "synthetic_raw" / "raw"
+            generate_synthetic_demo_csvs(data_dir)
+            watermark = "SYNTHETIC_DEMO"
+            print(f"[DEMO] 已在 {data_dir} 生成 4 人 8 场景模拟 50Hz CSV 与标注清单（仅供验证代码通路）")
+        else:
+            data_dir = Path(args.data_dir)
 
-    records = load_sessions(data_dir, include_mixed=False)
-    tr, va, te, split_desc, split_manifest = build_three_way_split(
-        records, test_subject=args.test_subject, deadzone_std=args.deadzone_std
-    )
+        records = load_sessions(data_dir, include_mixed=False)
+        tr, va, te, split_desc, split_manifest = build_three_way_split(
+            records, test_subject=args.test_subject, deadzone_std=args.deadzone_std
+        )
 
     print(f"\n[TRAIN] 正在同一 {NUM_FEATURES} 维特征集上训练 3 个轻量模型（仅使用 Train 集合）...")
     models_info = build_and_tune_models(tr["X"], tr["y"], tr["group"])
@@ -1061,7 +1169,8 @@ def main() -> None:
     loso_report = {"status": "skipped"} if args.skip_loso else run_loso_cv(records, deadzone_std=args.deadzone_std)
     if loso_report.get("folds"):
         loso_csv_name = "loso_results.csv" if loso_report["status"] == "completed" else "nested_session_cv.csv"
-        pd.DataFrame(loso_report["folds"]).to_csv(out_dir / loso_csv_name, index=False, encoding="utf-8-sig")
+        with (out_dir / loso_csv_name).open("w", encoding="utf-8-sig", newline="") as f:
+            pd.DataFrame(loso_report["folds"]).to_csv(f, index=False)
 
     # Unified deployment & evaluation config (single source of truth!)
     deploy_cfg = {
@@ -1140,7 +1249,8 @@ def main() -> None:
     best_c_info["parity_c_path"] = "c_parity_test/test_c_parity.c"
 
     df_sum = pd.DataFrame(summary_rows)
-    df_sum.to_csv(out_dir / "comparison_table.csv", index=False, encoding="utf-8-sig")
+    with (out_dir / "comparison_table.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        df_sum.to_csv(f, index=False)
     save_ppt_figures(val_evals, test_evals, models_info, best_mcu_key, deploy_threshold, out_dir, watermark=watermark)
 
     report = {

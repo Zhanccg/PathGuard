@@ -1,0 +1,4 @@
+﻿clean_static_fpr_pct,clean_test_acc_pct,clean_test_macro_f1_pct,clean_val_thr,clean_walk_recall_pct,model_key,raw_static_fpr_pct,raw_test_acc_pct,raw_test_macro_f1_pct,raw_val_thr,raw_walk_recall_pct
+41.06,66.38,64.55,0.56,89.41,logreg,43.61,67.99,67.57,0.56,95.54
+2.66,93.39,90.71,0.8,81.18,shallow_rf,6.02,93.92,92.87,0.71,93.75
+9.51,89.08,85.86,0.48,84.71,rbf_svm,8.65,92.33,91.17,0.6,94.64

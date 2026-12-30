@@ -1,0 +1,18 @@
+﻿activity,anomaly_frames,clean_rows,clean_windows,clock_resets,exact_dup_removed,file,filled_40ms_frames,gaps_gt_40ms,gt_status,kept_segments,max_gap_ms,non_numeric_dropped,notes,raw_rows,raw_windows_est,session_id,subject_id,total_segments,ts_conflicts_flagged,usage,window_retention_pct
+shake,0,932,84,0,0,shake/S01_shake_20261224_155701.csv,16,5,STATIC_ZERO_OK,2,80.0,0,断流>40ms切段5处(最大80ms); 40ms补1帧共16帧,971,93,S01_shake_20261224_155701,S01,6,0,classification,90.32
+shake,0,996,87,0,0,shake/S01_shake_20261224_155729.csv,18,2,STATIC_ZERO_OK,3,80.0,0,断流>40ms切段2处(最大80ms); 40ms补1帧共18帧,978,93,S01_shake_20261224_155729,S01,3,0,classification,93.55
+shake,0,996,86,0,0,shake/S01_shake_20261224_155804.csv,14,2,STATIC_ZERO_OK,3,80.0,0,断流>40ms切段2处(最大80ms); 40ms补1帧共14帧,982,94,S01_shake_20261224_155804,S01,3,0,classification,91.49
+slow_walk,0,788,49,0,0,slow_walk/S01_slow_walk_20261224_155025.csv,49,19,PENDING_GT,7,160.0,0,断流>40ms切段19处(最大160ms); 40ms补1帧共49帧; 缺实测距离/人工步数,878,83,S01_slow_walk_20261224_155025,S01,20,0,classification,59.04
+slow_walk,0,810,67,0,0,slow_walk/S01_slow_walk_20261224_155345.csv,42,18,PENDING_GT,3,100.0,0,断流>40ms切段18处(最大100ms); 40ms补1帧共42帧; 缺实测距离/人工步数,897,85,S01_slow_walk_20261224_155345,S01,19,0,classification,78.82
+slow_walk,0,893,71,0,0,slow_walk/S01_slow_walk_20261224_155419.csv,24,6,PENDING_GT,4,80.0,0,断流>40ms切段6处(最大80ms); 40ms补1帧共24帧; 缺实测距离/人工步数,953,91,S01_slow_walk_20261224_155419,S01,7,0,classification,78.02
+stop,0,1001,96,0,0,stop/S01_stop_20261224_155505.csv,21,0,STATIC_ZERO_OK,1,40.0,0,40ms补1帧共21帧,980,94,S01_stop_20261224_155505,S01,1,0,classification,102.13
+stop,0,1001,96,0,0,stop/S01_stop_20261224_155609.csv,23,0,STATIC_ZERO_OK,1,40.0,0,40ms补1帧共23帧,978,93,S01_stop_20261224_155609,S01,1,0,classification,103.23
+stop,0,1001,96,0,0,stop/S01_stop_20261224_164144.csv,6,0,STATIC_ZERO_OK,1,40.0,0,40ms补1帧共6帧,995,95,S01_stop_20261224_164144,S01,1,0,classification,101.05
+turn,0,992,90,0,0,turn/S01_turn_20261224_155840.csv,43,2,STATIC_ZERO_OK,2,80.0,0,断流>40ms切段2处(最大80ms); 40ms补1帧共43帧,953,91,S01_turn_20261224_155840,S01,3,0,classification,98.9
+turn,0,990,73,0,0,turn/S01_turn_20261224_155913.csv,38,5,STATIC_ZERO_OK,6,80.0,0,断流>40ms切段5处(最大80ms); 40ms补1帧共38帧,952,91,S01_turn_20261224_155913,S01,6,0,classification,80.22
+turn,0,990,81,0,0,turn/S01_turn_20261224_155944.csv,29,4,STATIC_ZERO_OK,4,60.0,0,断流>40ms切段4处(最大60ms); 40ms补1帧共29帧,964,92,S01_turn_20261224_155944,S01,5,0,classification,88.04
+walk,0,2524,202,0,0,walk/S01_walk_20261224_152334.csv,115,26,PENDING_GT,11,100.0,0,断流>40ms切段26处(最大100ms); 40ms补1帧共115帧; 缺实测距离/人工步数,2781,274,S01_walk_20261224_152334,S01,27,0,classification,73.72
+walk,0,387,25,0,0,walk/S01_walk_20261224_154027.csv,17,8,PENDING_GT,3,160.0,0,断流>40ms切段8处(最大160ms); 40ms补1帧共17帧; 缺实测距离/人工步数,449,40,S01_walk_20261224_154027,S01,9,0,classification,62.5
+walk,0,443,35,0,0,walk/S01_walk_20261224_154349.csv,19,8,PENDING_GT,2,140.0,0,断流>40ms切段8处(最大140ms); 40ms补1帧共19帧; 缺实测距离/人工步数,450,41,S01_walk_20261224_154349,S01,9,0,classification,85.37
+walk,0,353,31,0,0,walk/S01_walk_20261224_165448.csv,11,11,PENDING_GT,1,340.0,0,断流>40ms切段11处(最大340ms); 40ms补1帧共11帧; 缺实测距离/人工步数,404,36,S01_walk_20261224_165448,S01,12,0,classification,86.11
+walk,0,230,14,0,0,walk/S01_walk_20261224_165510.csv,13,21,PENDING_GT,2,640.0,0,断流>40ms切段21处(最大640ms); 40ms补1帧共13帧; 缺实测距离/人工步数,373,33,S01_walk_20261224_165510,S01,22,0,classification,42.42
