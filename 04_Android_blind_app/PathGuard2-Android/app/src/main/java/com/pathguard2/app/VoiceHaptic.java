@@ -39,6 +39,7 @@ public class VoiceHaptic {
 
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private float speechRate = AppConfig.TTS_SPEECH_RATE;
 
     private TextToSpeech tts;
     private boolean ready = false;
@@ -61,7 +62,17 @@ public class VoiceHaptic {
 
     public VoiceHaptic(Context context) {
         this.appContext = context.getApplicationContext();
+        this.speechRate = UserPrefs.get(context).ttsRate;
         initVibrator();
+    }
+
+    /** 运行时调整播报语速，偏好由 UserPrefs 持久化 */
+    public void setSpeechRate(float rate) {
+        if (rate < 0.6f || rate > 1.6f) return;
+        speechRate = rate;
+        if (ready && tts != null) {
+            try { tts.setSpeechRate(speechRate); } catch (Exception ignored) { }
+        }
     }
 
     public void setBroadcastReporter(BroadcastReporter reporter) {
@@ -105,7 +116,7 @@ public class VoiceHaptic {
                         failTts("中文语音包不可用");
                         return;
                     }
-                    tts.setSpeechRate(AppConfig.TTS_SPEECH_RATE);
+                    tts.setSpeechRate(speechRate);
                     ready = true;
                     if (listener != null) listener.onTtsReady();
                     flushPending();

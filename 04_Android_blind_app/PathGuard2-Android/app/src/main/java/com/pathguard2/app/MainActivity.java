@@ -2,14 +2,17 @@ package com.pathguard2.app;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,6 +27,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,6 +45,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -66,10 +72,13 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREF_NAME = "pathguard_prefs";
     private static final String PREF_KEY_URL = "server_url";
     private static final int REQ_RECORD_AUDIO = 101;
+    private static final int REQ_EXPORT_BACKUP = 201;
+    private static final int REQ_IMPORT_BACKUP = 202;
     private static final int TAB_BLIND = 0;
     private static final int TAB_DASHBOARD = 1;
     private static final int TAB_MAP = 2;
     private static final int TAB_MEMORY = 3;
+    private static final int TAB_ME = 4;
     private static final String HELP_TEXT = "可用语音指令：三击音量上键可随时唤醒语音。播报状态，播报可选目的地，去加目的地名字，下一个，确认，取消导航，打开地图，打开完整界面，打开收藏，退出导航，退出软件，校准起点，打开定位，关闭定位，重连，静音，开启语音，复位地图，三维，二维，演示模式，关闭演示，记忆库，去老地方，记住这里，回主界面，帮助。按住屏幕说话时，音量下键选目的地，音量上键播报状态，长按音量下键确认，长按音量上键结束导航。";
 
     private TextView tvPill, tvStatusDetail, tvLatency;
@@ -79,12 +88,13 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout poiContainer;
     private View obstacleCard, mapCard;
     private MapView mapView;
-    private View blindPanel, dashboardPanel, mapPanel, memoryPanel;
+    private View blindPanel, dashboardPanel, mapPanel, memoryPanel, mePanel;
     private LinearLayout blindTalk;
     private TextView tvBlindStatus, tvBlindAi, tvAiPill, btnSceneMode, btnBlindReport, btnBlindMemory, btnBlindCancel;
-    private LinearLayout navBlind, navDashboard, navMap, navMemory;
-    private View navBlindBox, navDashboardBox, navMapBox, navMemoryBox;
-    private TextView navBlindLabel, navDashboardLabel, navMapLabel, navMemoryLabel;
+    private LinearLayout navBlind, navDashboard, navMap, navMemory, navMe;
+    private ImageView navBlindIcon, navDashboardIcon, navMapIcon, navMemoryIcon, navMeIcon;
+    private View navBlindBox, navDashboardBox, navMapBox, navMemoryBox, navMeBox;
+    private TextView navBlindLabel, navDashboardLabel, navMapLabel, navMemoryLabel, navMeLabel;
     private TextView btnMapBack, btnMapResetView, tvMapLocationStatus, btnMapEnv;
     private MapView mapViewIndoor;
     // 高德室外街道地图与定位（仅室外模式启用）
@@ -119,7 +129,8 @@ public class MainActivity extends AppCompatActivity {
     private String pendingLocalSource = "";
     private final List<Integer> pendingCandidateIdxs = new ArrayList<>();
     private LinearLayout memoryList;
-    private TextView btnMemAdd, btnMemClear;
+    private TextView btnMemAdd, btnMemClear, tvMeName, tvMeType, tvMePlaces, btnMeAccount;
+    private View btnMeEditNick, btnMeSettings, btnMePassword, btnMeExport, btnMeImport, btnMeClear, btnMeDelete, btnMeTerms;
     private MemoryStore memoryStore;
 
     private WsClient ws;
@@ -195,6 +206,11 @@ public class MainActivity extends AppCompatActivity {
     private Runnable pendingSimStart = null;
     private boolean planWaiting = false;
 
+    // 用户档案同步（队友三 Qt 中控端）
+    private boolean userRestoreRequested = false;
+    private long userSyncAckAt = 0L;
+    private int userSyncAckPlaces = -1;
+
     private final Runnable planTimeout = new Runnable() {
         @Override
         public void run() {
@@ -236,6 +252,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!UserSession.hasSession(this)) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_main);
 
@@ -264,7 +285,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         voice.init();
-        narrator = new Narrator(voice);
+        narrator = new Narrator(this, voice);
+        isOutdoor = UserPrefs.get(this).defaultOutdoor;
         localSim = new LocalSim(new LocalSim.Callback() {
             @Override
             public void onFrame(Protocol.NavState frame) {
@@ -276,7 +298,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        memoryStore = new MemoryStore(this);
+        memoryStore = new MemoryStore(this, UserSession.current(this).userId);
+        refreshMePage();
         speech = new SpeechInput(this);
         speech.setCallback(new SpeechInput.Callback() {
             @Override
@@ -392,6 +415,10 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        if (voice != null) voice.setSpeechRate(UserPrefs.get(this).ttsRate);
+        refreshMePage();
+        // 从设置页/导入页返回时，把最新的偏好与常去地点同步到电脑端（未连接时自动跳过）
+        syncUserToPc();
         if (amapPanel != null && currentTab == TAB_MAP && isOutdoor) amapPanel.onResume();
         uiHandler.removeCallbacks(staleCheck);
         uiHandler.postDelayed(staleCheck, 1000);
@@ -457,6 +484,7 @@ public class MainActivity extends AppCompatActivity {
         blindPanel = findViewById(R.id.blind_panel);
         mapPanel = findViewById(R.id.map_panel);
         memoryPanel = findViewById(R.id.memory_panel);
+        mePanel = findViewById(R.id.me_panel);
         blindTalk = findViewById(R.id.blind_talk);
         tvBlindStatus = findViewById(R.id.tv_blind_status);
         tvBlindAi = findViewById(R.id.tv_blind_ai);
@@ -469,14 +497,22 @@ public class MainActivity extends AppCompatActivity {
         navDashboard = findViewById(R.id.nav_dashboard);
         navMap = findViewById(R.id.nav_map);
         navMemory = findViewById(R.id.nav_memory);
+        navMe = findViewById(R.id.nav_me);
+        navBlindIcon = findViewById(R.id.nav_blind_icon);
+        navDashboardIcon = findViewById(R.id.nav_dashboard_icon);
+        navMapIcon = findViewById(R.id.nav_map_icon);
+        navMemoryIcon = findViewById(R.id.nav_memory_icon);
+        navMeIcon = findViewById(R.id.nav_me_icon);
         navBlindBox = findViewById(R.id.nav_blind_box);
         navDashboardBox = findViewById(R.id.nav_dashboard_box);
         navMapBox = findViewById(R.id.nav_map_box);
         navMemoryBox = findViewById(R.id.nav_memory_box);
+        navMeBox = findViewById(R.id.nav_me_box);
         navBlindLabel = findViewById(R.id.nav_blind_label);
         navDashboardLabel = findViewById(R.id.nav_dashboard_label);
         navMapLabel = findViewById(R.id.nav_map_label);
         navMemoryLabel = findViewById(R.id.nav_memory_label);
+        navMeLabel = findViewById(R.id.nav_me_label);
         btnMapBack = findViewById(R.id.btn_map_back);
         tvMapLocationStatus = findViewById(R.id.tv_map_location_status);
         btnMapEnv = findViewById(R.id.btn_map_env);
@@ -506,6 +542,18 @@ public class MainActivity extends AppCompatActivity {
         memoryList = findViewById(R.id.memory_list);
         btnMemAdd = findViewById(R.id.btn_mem_add);
         btnMemClear = findViewById(R.id.btn_mem_clear);
+        tvMeName = findViewById(R.id.tv_me_name);
+        tvMeType = findViewById(R.id.tv_me_type);
+        tvMePlaces = findViewById(R.id.tv_me_places);
+        btnMeAccount = findViewById(R.id.btn_me_account);
+        btnMeEditNick = findViewById(R.id.btn_me_edit_nick);
+        btnMeSettings = findViewById(R.id.btn_me_settings);
+        btnMePassword = findViewById(R.id.btn_me_password);
+        btnMeExport = findViewById(R.id.btn_me_export);
+        btnMeImport = findViewById(R.id.btn_me_import);
+        btnMeClear = findViewById(R.id.btn_me_clear);
+        btnMeDelete = findViewById(R.id.btn_me_delete);
+        btnMeTerms = findViewById(R.id.btn_me_terms);
 
         tvPill.setContentDescription("连接状态，点击可修改导航服务地址");
         tvMode.setContentDescription("切换二维或三维地图视角");
@@ -519,6 +567,7 @@ public class MainActivity extends AppCompatActivity {
         navDashboard.setContentDescription("模型后台数据界面");
         navMap.setContentDescription("地图与控制界面");
         navMemory.setContentDescription("常去地点记忆库");
+        navMe.setContentDescription("我的账号与个人数据");
         btnType.setContentDescription("打字输入指令");
         btnReport.setContentDescription("播报当前状态，长按切换静音");
         btnDemo.setContentDescription("本地演示模式开关，不需要连接导航服务");
@@ -577,10 +626,26 @@ public class MainActivity extends AppCompatActivity {
         navDashboard.setOnClickListener(v -> switchTab(TAB_DASHBOARD));
         navMap.setOnClickListener(v -> switchTab(TAB_MAP));
         navMemory.setOnClickListener(v -> switchTab(TAB_MEMORY));
+        navMe.setOnClickListener(v -> switchTab(TAB_ME));
         btnMapBack.setOnClickListener(v -> switchTab(TAB_BLIND));
         btnMapEnv.setOnClickListener(v -> toggleSceneMode());
         btnMemAdd.setOnClickListener(v -> showAddMemoryDialog());
         btnMemClear.setOnClickListener(v -> confirmClearMemory());
+        if (btnMeAccount != null) {
+            btnMeAccount.setOnClickListener(v -> showAccountDialog());
+            btnMeAccount.setContentDescription("账号管理，登录、切换或退出账号");
+        }
+        if (btnMeEditNick != null) btnMeEditNick.setOnClickListener(v -> showEditNickDialog());
+        if (btnMeSettings != null) btnMeSettings.setOnClickListener(v -> {
+            voice.tapFeedback();
+            startActivity(new Intent(this, SettingsActivity.class));
+        });
+        if (btnMePassword != null) btnMePassword.setOnClickListener(v -> showChangePasswordDialog());
+        if (btnMeExport != null) btnMeExport.setOnClickListener(v -> exportData());
+        if (btnMeImport != null) btnMeImport.setOnClickListener(v -> importData());
+        if (btnMeClear != null) btnMeClear.setOnClickListener(v -> confirmClearPlaces());
+        if (btnMeDelete != null) btnMeDelete.setOnClickListener(v -> confirmDeleteAccount());
+        if (btnMeTerms != null) btnMeTerms.setOnClickListener(v -> showLegalDialog(true));
     }
 
     // ==================== 语音输入与播报 ====================
@@ -1016,8 +1081,9 @@ public class MainActivity extends AppCompatActivity {
         if (poi == null) return;
         if (demoMode) {
             voice.tapFeedback();
-            memoryStore.record(poi);
+            if (UserPrefs.get(this).autoRemember) memoryStore.record(poi);
             refreshMemoryList();
+            syncUserToPc();
             if (pendingSimStart != null) uiHandler.removeCallbacks(pendingSimStart);
             reply("已选择" + poi.name + "，正在生成路线，请稍等片刻。");
             pendingSimStart = new Runnable() {
@@ -1039,8 +1105,9 @@ public class MainActivity extends AppCompatActivity {
             boolean ok = ws.sendCommand("set_destination", payload);
             if (ok) {
                 voice.tapFeedback();
-                memoryStore.record(poi);
+                if (UserPrefs.get(this).autoRemember) memoryStore.record(poi);
                 refreshMemoryList();
+                syncUserToPc();
                 reply("已选择" + poi.name + "，正在规划路线，请稍等一两秒。");
                 planWaiting = true;
                 uiHandler.removeCallbacks(planTimeout);
@@ -2054,6 +2121,7 @@ public class MainActivity extends AppCompatActivity {
         if (currentTab == TAB_DASHBOARD) tab = "完整界面";
         else if (currentTab == TAB_MAP) tab = "地图界面";
         else if (currentTab == TAB_MEMORY) tab = "收藏界面";
+        else if (currentTab == TAB_ME) tab = "我的界面";
         sb.append("当前页面：").append(tab).append("；");
         sb.append("导航服务：").append(connected ? "已连接" : "连接中").append("；");
         sb.append("场景模式：").append(isOutdoor ? "室外" : "室内");
@@ -2196,10 +2264,29 @@ public class MainActivity extends AppCompatActivity {
             if (connected != isConnected && voice != null) voice.resetPcGuidanceState();
             updateStatusUi(isConnected, text);
             narrator.onConnection(isConnected, text);
-            if (!isConnected) {
+            if (isConnected) {
+                // 连上电脑端后：本机没有常去地点时先拉取电脑端档案，避免空快照把备份覆盖；
+                // 本机已有数据则直接把最新档案同步到中控端。
+                UserSession.User curUser = UserSession.current(this);
+                if (curUser.isReal() && memoryStore != null && memoryStore.isEmpty()
+                        && !userRestoreRequested) {
+                    requestRestoreFromPcIfEmpty();
+                } else {
+                    syncUserToPc();
+                }
+            } else {
                 narrator.resetNavigation();
+                userRestoreRequested = false;
+                userSyncAckAt = 0L;
                 if (!demoMode) markDataStale("连接已断开");
             }
+        });
+
+        ws.setOnUserProfile(profile -> handleUserProfile(profile));
+        ws.setOnUserSyncAck(ack -> {
+            userSyncAckAt = System.currentTimeMillis();
+            userSyncAckPlaces = ack.optInt("places", -1);
+            Log.i(TAG, "电脑端已保存用户档案 places=" + userSyncAckPlaces);
         });
 
         ws.setOnSceneMeta(frame -> {
@@ -2546,10 +2633,13 @@ public class MainActivity extends AppCompatActivity {
             backendPanel.setVisibility(tab == TAB_DASHBOARD ? View.VISIBLE : View.GONE);
             mapPanel.setVisibility(tab == TAB_MAP ? View.VISIBLE : View.GONE);
             memoryPanel.setVisibility(tab == TAB_MEMORY ? View.VISIBLE : View.GONE);
+            if (mePanel != null) mePanel.setVisibility(tab == TAB_ME ? View.VISIBLE : View.GONE);
             if (amapPanel != null && tab != TAB_MAP) amapPanel.setActive(false);
             updateNavUi();
             if (tab == TAB_MEMORY) {
                 refreshMemoryList();
+            } else if (tab == TAB_ME) {
+                refreshMePage();
             } else if (tab == TAB_MAP) {
                 applyOutdoorMapUi();
                 if (isOutdoor && amapPanel != null) amapPanel.onTabShown();
@@ -2563,6 +2653,8 @@ public class MainActivity extends AppCompatActivity {
             }
         } else if (tab == TAB_MEMORY) {
             refreshMemoryList();
+        } else if (tab == TAB_ME) {
+            refreshMePage();
         }
         voice.tapFeedback();
         announceTab(tab, same);
@@ -2576,9 +2668,13 @@ public class MainActivity extends AppCompatActivity {
             speakOnly(prefix + "模型后台数据界面，这里显示本地语义模型运行状态和队友电脑发来的实时导航数据。按返回键或最左边的导航按钮，可以回到盲用主界面。");
         } else if (tab == TAB_MAP) {
             speakOnly(prefix + "地图和导航控制界面。上方是打字、播报、演示和连接状态，左边是室内地图，右边是剩余距离、障碍、目的地列表，底部有校准、定位和结束按钮。按返回键或点返回可以回到盲用主界面。");
-        } else {
+        } else if (tab == TAB_MEMORY) {
             int n = memoryStore.getPlaces().size();
             speakOnly(prefix + "常去地点界面，共" + n + "个常去地点。按返回键可以回到盲用主界面。");
+        } else {
+            UserSession.User user = UserSession.current(this);
+            speakOnly(prefix + "我的界面，当前身份" + user.displayName()
+                    + "，可在这里登录、切换账号或查看个人数据。按返回键可以回到盲用主界面。");
         }
     }
 
@@ -2592,9 +2688,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String buildStartupIntro() {
+        UserPrefs prefs = UserPrefs.get(this);
         StringBuilder sb = new StringBuilder("助盲导航已启动，当前在盲用主界面。");
+        if (!prefs.welcomeEnabled) {
+            sb.append("按住屏幕说话选择目的地，三击音量上键可唤醒语音。");
+            return sb.toString();
+        }
+        UserSession.User user = UserSession.current(this);
+        if (user.isReal()) sb.append(user.displayName()).append("，欢迎回来。");
+        int memCount = memoryStore == null ? 0 : memoryStore.getPlaces().size();
+        if (memCount > 0) {
+            sb.append("已为你记住").append(memCount).append("个常去地点，说去老地方即可一键出发。");
+            if (prefs.verbosity == UserPrefs.VERBOSITY_DETAILED) {
+                sb.append("最常去的是").append(memoryStore.top().name).append("。");
+            }
+        }
         sb.append(connected ? "导航服务已连接。" : "导航服务正在连接中。");
         sb.append(isOutdoor ? "室外模式。" : "室内模式。");
+        if (prefs.verbosity == UserPrefs.VERBOSITY_BRIEF) return sb.toString();
         if (!pois.isEmpty()) {
             sb.append("已加载").append(tvSceneName.getText()).append("，共")
                     .append(pois.size()).append("个目的地。");
@@ -2607,18 +2718,23 @@ public class MainActivity extends AppCompatActivity {
         if (navBlind == null) return;
         int active = Color.parseColor("#1B6B7A");
         int normal = Color.parseColor("#5A6470");
-        applyNavState(navBlind, navBlindBox, navBlindLabel, currentTab == TAB_BLIND, active, normal);
-        applyNavState(navDashboard, navDashboardBox, navDashboardLabel, currentTab == TAB_DASHBOARD, active, normal);
-        applyNavState(navMap, navMapBox, navMapLabel, currentTab == TAB_MAP, active, normal);
-        applyNavState(navMemory, navMemoryBox, navMemoryLabel, currentTab == TAB_MEMORY, active, normal);
+        applyNavState(navBlind, navBlindBox, navBlindIcon, navBlindLabel, currentTab == TAB_BLIND, active, normal);
+        applyNavState(navDashboard, navDashboardBox, navDashboardIcon, navDashboardLabel, currentTab == TAB_DASHBOARD, active, normal);
+        applyNavState(navMap, navMapBox, navMapIcon, navMapLabel, currentTab == TAB_MAP, active, normal);
+        applyNavState(navMemory, navMemoryBox, navMemoryIcon, navMemoryLabel, currentTab == TAB_MEMORY, active, normal);
+        applyNavState(navMe, navMeBox, navMeIcon, navMeLabel, currentTab == TAB_ME, active, normal);
     }
 
-    /** 底部导航项选中态：图标胶囊主色容器 + 标签主色加粗；未选中透明 + 辅助色 */
-    private void applyNavState(View item, View iconBox, TextView label, boolean selected, int active, int normal) {
+    /** 底部导航项选中态：图标胶囊主色容器 + 图标原色 / 未选中灰化 + 标签主色加粗 */
+    private void applyNavState(View item, View iconBox, ImageView icon, TextView label, boolean selected, int active, int normal) {
         if (item == null || label == null) return;
         item.setSelected(selected);
         if (iconBox != null) {
             iconBox.setBackgroundResource(selected ? R.drawable.bg_nav_active : 0);
+        }
+        if (icon != null) {
+            if (selected) icon.clearColorFilter();
+            else icon.setColorFilter(normal, PorterDuff.Mode.SRC_IN);
         }
         label.setTextColor(selected ? active : normal);
         label.setTypeface(Typeface.create(selected ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
@@ -2686,7 +2802,305 @@ public class MainActivity extends AppCompatActivity {
         tvBlindStatus.setBackgroundResource(connected ? R.drawable.bg_pill_ok : R.drawable.bg_pill_warn);
     }
 
-    // ==================== 常去地点记忆库 ====================
+    // ==================== 常去地点记忆库与账号 ====================
+
+    // ---------- 用户档案同步：平板本地为主，队友三 Qt 中控端做账号级备份与恢复 ----------
+
+    /** 把当前账号的昵称、常去地点与个性化偏好同步到电脑端中控（未连接/游客自动跳过） */
+    private void syncUserToPc() {
+        if (ws == null || !ws.isConnected()) return;
+        UserSession.User user = UserSession.current(this);
+        if (!user.isReal()) return;
+        JSONObject frame = UserSync.buildFrame(this, UserSync.ACTION_SAVE);
+        if (frame != null) ws.sendUserSync(frame);
+    }
+
+    /** 本机没有常去地点（新装/重装/刚建账号）时，向电脑端请求恢复该 userId 的档案 */
+    private void requestRestoreFromPcIfEmpty() {
+        if (userRestoreRequested || ws == null || !ws.isConnected()) return;
+        UserSession.User user = UserSession.current(this);
+        if (!user.isReal()) return;
+        if (memoryStore != null && !memoryStore.isEmpty()) return;
+        userRestoreRequested = true;
+        JSONObject frame = UserSync.buildFrame(this, UserSync.ACTION_PULL);
+        if (frame != null && ws.sendUserSync(frame)) {
+            Log.i(TAG, "已请求电脑端恢复用户档案: " + user.userId);
+        }
+    }
+
+    /** 注销账号时通知电脑端删除该账号的备份档案 */
+    private void deleteUserFromPc(String userId) {
+        if (ws == null || ws.isConnected() == false || userId == null || userId.isEmpty()) return;
+        JSONObject frame = UserSync.buildFrame(this, UserSync.ACTION_DELETE);
+        if (frame != null) ws.sendUserSync(frame);
+        Log.i(TAG, "已通知电脑端删除用户档案: " + userId);
+    }
+
+    /** 处理电脑端回传的 user_profile：合并常去地点与偏好，刷新界面并回写确认 */
+    private void handleUserProfile(JSONObject profile) {
+        if (profile == null) return;
+        if (!profile.optBoolean("found", false)) {
+            // 电脑端还没有这个账号的备份：把本机当前档案（可能为空）登记上去
+            syncUserToPc();
+            return;
+        }
+        UserSync.ApplyResult res = UserSync.apply(this, profile);
+        if (!res.ok) return;
+        if (res.addedPlaces <= 0 && !res.prefsUpdated) return;
+        // 恢复逻辑写的是新实例，这里重新载入主界面持有的记忆库，避免界面/语音仍读到旧列表
+        memoryStore = new MemoryStore(this, UserSession.current(this).userId);
+        if (voice != null) voice.setSpeechRate(UserPrefs.get(this).ttsRate);
+        refreshMemoryList();
+        refreshMePage();
+        int total = memoryStore == null ? 0 : memoryStore.getPlaces().size();
+        toast("已从电脑端恢复个人数据");
+        if (voice != null) {
+            voice.speakReply("已从电脑端恢复个人数据，常去地点" + total + "个");
+        }
+        syncUserToPc();
+    }
+
+    private void refreshMePage() {
+        if (tvMeName == null) return;
+        UserSession.User user = UserSession.current(this);
+        int count = memoryStore == null ? 0 : memoryStore.getPlaces().size();
+        tvMeName.setText(user.displayName());
+        tvMeType.setText(user.isReal()
+                ? (user.typeLabel() + "登录 · " + user.userId)
+                : "未登录 · 游客模式");
+        tvMePlaces.setText("常去地点：" + count + " 个");
+        btnMeAccount.setText(user.isReal() ? "切换账号 / 退出登录" : "登录并保存个人数据");
+    }
+
+    private void showAccountDialog() {
+        UserSession.User user = UserSession.current(this);
+        int count = memoryStore == null ? 0 : memoryStore.getPlaces().size();
+        StringBuilder msg = new StringBuilder();
+        msg.append("当前账号：").append(user.displayName())
+                .append("（").append(user.typeLabel()).append("）\n");
+        msg.append("常去地点：").append(count).append(" 个，按账号独立保存\n");
+        msg.append("播报语速、详略与默认场景也按账号独立保存\n");
+        msg.append("数据本机为主，连接电脑端时自动同步备份到电脑端。\n");
+        if (!user.isReal()) {
+            msg.append("电脑端备份：游客模式不同步");
+        } else if (!connected) {
+            msg.append("电脑端备份：未连接，仅本机保存");
+        } else if (userSyncAckAt > 0) {
+            msg.append("电脑端备份：已同步")
+                    .append(userSyncAckPlaces >= 0 ? "（" + userSyncAckPlaces + " 个常去地点）" : "");
+        } else {
+            msg.append("电脑端备份：已连接，等待同步");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("账号与个人数据")
+                .setMessage(msg.toString())
+                .setPositiveButton(user.isReal() ? "退出并切换账号" : "登录并保存数据", (d, w) -> {
+                    if (user.isReal()) UserSession.logout(this);
+                    Intent it = new Intent(this, LoginActivity.class);
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(it);
+                    finish();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showChangePasswordDialog() {
+        UserSession.User user = UserSession.current(this);
+        if (!UserSession.TYPE_LOCAL.equals(user.loginType)) {
+            toast("请先登录本地账号后再修改密码");
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        box.setPadding(pad, pad / 2, pad, pad / 2);
+
+        EditText etOld = new EditText(this);
+        etOld.setHint("原密码");
+        etOld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etOld.setSingleLine(true);
+        EditText etNew = new EditText(this);
+        etNew.setHint("新密码（至少 4 位）");
+        etNew.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etNew.setSingleLine(true);
+        EditText etNew2 = new EditText(this);
+        etNew2.setHint("确认新密码");
+        etNew2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etNew2.setSingleLine(true);
+        box.addView(etOld);
+        box.addView(etNew);
+        box.addView(etNew2);
+
+        new AlertDialog.Builder(this)
+                .setTitle("修改密码")
+                .setView(box)
+                .setPositiveButton("保存", (d, w) -> {
+                    String oldPwd = etOld.getText().toString();
+                    String newPwd = etNew.getText().toString();
+                    String confirm = etNew2.getText().toString();
+                    if (!newPwd.equals(confirm)) {
+                        toast("两次输入的新密码不一致");
+                        return;
+                    }
+                    if (LocalAccountStore.changePassword(this, user.userId, oldPwd, newPwd)) {
+                        toast("密码已修改");
+                        voice.speakReply("密码已修改");
+                    } else {
+                        toast("原密码不正确或新密码不符合要求");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showEditNickDialog() {
+        UserSession.User user = UserSession.current(this);
+        final EditText et = new EditText(this);
+        et.setHint("请输入昵称（最多 16 字）");
+        et.setText(user.displayName());
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this)
+                .setTitle("修改昵称")
+                .setView(et)
+                .setPositiveButton("保存", (d, w) -> {
+                    String nick = et.getText().toString().trim();
+                    if (nick.isEmpty()) {
+                        toast("昵称不能为空");
+                        return;
+                    }
+                    if (nick.length() > 16) nick = nick.substring(0, 16);
+                    UserSession.updateNickname(this, nick);
+                    refreshMePage();
+                    syncUserToPc();
+                    toast("昵称已更新");
+                    voice.speakReply("昵称已修改为" + nick);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void exportData() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            String date = new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(new java.util.Date());
+            intent.putExtra(Intent.EXTRA_TITLE, "pathguard_backup_" + date + ".json");
+            startActivityForResult(intent, REQ_EXPORT_BACKUP);
+        } catch (Exception e) {
+            toast("无法打开保存窗口：" + e.getMessage());
+        }
+    }
+
+    private void importData() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            startActivityForResult(intent, REQ_IMPORT_BACKUP);
+        } catch (Exception e) {
+            toast("无法打开文件选择窗口：" + e.getMessage());
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == REQ_EXPORT_BACKUP) {
+            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                if (os == null) throw new IllegalStateException("无法写入所选文件");
+                os.write(UserPrefs.exportBackup(this).getBytes(StandardCharsets.UTF_8));
+                toast("个人数据备份已导出");
+                voice.speakReply("个人数据备份已导出");
+            } catch (Exception e) {
+                toast("导出失败：" + e.getMessage());
+            }
+        } else if (requestCode == REQ_IMPORT_BACKUP) {
+            try (InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) throw new IllegalStateException("无法读取所选文件");
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+                String json = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                if (UserPrefs.importBackup(this, json)) {
+                    voice.setSpeechRate(UserPrefs.get(this).ttsRate);
+                    refreshMePage();
+                    refreshMemoryList();
+                    syncUserToPc();
+                    toast("个人数据备份已恢复");
+                    voice.speakReply("个人数据备份已恢复");
+                } else {
+                    toast("备份文件格式不正确");
+                }
+            } catch (Exception e) {
+                toast("导入失败：" + e.getMessage());
+            }
+        }
+    }
+
+    private void confirmClearPlaces() {
+        new AlertDialog.Builder(this)
+                .setTitle("清空常去地点")
+                .setMessage("仅清空当前账号的常去地点，其他账号不受影响。确定继续吗？")
+                .setPositiveButton("清空", (d, w) -> {
+                    memoryStore.clear();
+                    refreshMemoryList();
+                    refreshMePage();
+                    syncUserToPc();
+                    toast("已清空常去地点");
+                    voice.speakReply("已清空当前账号的常去地点");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void confirmDeleteAccount() {
+        final String uid = UserSession.current(this).userId;
+        new AlertDialog.Builder(this)
+                .setTitle("注销账号")
+                .setMessage("将删除本机上的账号身份、常去地点和个性化偏好，且不能恢复。确定注销吗？")
+                .setPositiveButton("确认注销", (d, w) -> {
+                    deleteUserFromPc(uid);
+                    UserSession.logout(this);
+                    LocalAccountStore.delete(this, uid);
+                    MemoryStore.deleteUserData(this, uid);
+                    UserPrefs.deleteUserData(this, uid);
+                    memoryStore = new MemoryStore(this, UserSession.current(this).userId);
+                    Intent it = new Intent(this, LoginActivity.class);
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(it);
+                    finish();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showLegalDialog(boolean privacy) {
+        String title = privacy ? "隐私政策" : "用户协议";
+        String body = privacy
+                ? "1. 本软件为离线助盲导航工具，你的账号名、昵称、常去地点与个性化偏好以本机保存为主；连接电脑端中控（PathGuard 中转服务）时会通过局域网同步一份到电脑端，用于备份与换机恢复，不上传互联网，不向第三方共享。\n\n"
+                  + "2. 密码仅以加盐哈希保存在本机，不会同步到电脑端；请自行保管账号与密码，卸载应用后本机数据无法恢复，建议定期导出备份。\n\n"
+                  + "3. 你可以在「我的」页随时导出、清空个人数据或注销账号；注销将删除本机账号、相关数据以及电脑端保存的该账号档案。\n\n"
+                  + "4. 导航辅助不能替代专业导盲设备，请留意周围环境安全。"
+                : "1. 本软件提供室内外导航与语音辅助功能，仅作为出行辅助，不替代专业导盲器具。\n\n"
+                  + "2. 不同使用者可使用各自账号，常去地点、播报语速与偏好按账号独立保存。\n\n"
+                  + "3. 请勿依赖单一数据源判断障碍，遇到危险请立即停步并向他人求助。\n\n"
+                  + "4. 我们可能迭代功能，数据始终以本机保存为主，你可以随时导出备份。";
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(body)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
 
     private void refreshMemoryList() {
         if (memoryList == null) return;
@@ -2829,6 +3243,7 @@ public class MainActivity extends AppCompatActivity {
         }
         memoryStore.record(target);
         refreshMemoryList();
+        syncUserToPc();
         reply("已记住" + target.name);
     }
 
@@ -2844,6 +3259,7 @@ public class MainActivity extends AppCompatActivity {
                 .setItems(names, (d, which) -> {
                     memoryStore.record(pois.get(which));
                     refreshMemoryList();
+                    syncUserToPc();
                     reply("已记住" + pois.get(which).name);
                 })
                 .setNegativeButton("取消", null)
@@ -2862,6 +3278,7 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("清空", (d, w) -> {
                     memoryStore.clear();
                     refreshMemoryList();
+                    syncUserToPc();
                     reply("常去地点已清空");
                 })
                 .show();
@@ -2875,6 +3292,7 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("删除", (d, w) -> {
                     memoryStore.remove(p);
                     refreshMemoryList();
+                    syncUserToPc();
                     Toast.makeText(this, "已删除", Toast.LENGTH_SHORT).show();
                 })
                 .show();

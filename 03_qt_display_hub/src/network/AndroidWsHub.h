@@ -34,12 +34,21 @@ public slots:
     // PC -> Android：契约 04 nav_state
     void sendNavState(const QJsonObject& navStateObj);
 
+    // PC -> Android：用户档案恢复响应（契约 04 扩展 user_profile）
+    void sendUserProfile(const QJsonObject& profileObj);
+
+    // PC -> Android：用户档案保存确认（契约 04 扩展 user_sync_ack）
+    void sendUserSyncAck(const QString& userId, bool ok, int places,
+                         qint64 serverSavedAt);
+
 signals:
     // Android -> PC：契约 04 cmd / phone_imu
     void clientCmdReceived(const QString& action, const QJsonObject& payload);
     void phoneImuReceived(const pathguard::ImuSample& phoneImu);
     void ttsReportReceived(const QString& text, const QString& source,
                            const QString& priority);
+    // Android -> PC：契约 04 扩展 user_sync（用户档案 save / pull / delete）
+    void clientUserSyncReceived(const QString& action, const QJsonObject& payload);
     void clientConnectionChanged(bool connected);
 
 private:

@@ -72,6 +72,9 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(double mapWorldHeightM READ mapWorldHeightM NOTIFY mapChanged)
     Q_PROPERTY(QVariantList pois READ pois NOTIFY mapChanged)
     Q_PROPERTY(QString pointCloudPath READ pointCloudPath CONSTANT)
+    Q_PROPERTY(QString currentUserId READ currentUserId NOTIFY userChanged)
+    Q_PROPERTY(QString currentUserLabel READ currentUserLabel NOTIFY userChanged)
+    Q_PROPERTY(int currentUserPlaceCount READ currentUserPlaceCount NOTIFY userChanged)
 
 public:
     explicit DisplayHubController(QObject* parent = nullptr);
@@ -124,6 +127,9 @@ public:
     double mapWorldHeightM() const { return map_height_px_ * resolution_m_; }
     QVariantList pois() const { return pois_view_; }
     QString pointCloudPath() const;
+    QString currentUserId() const { return current_user_id_; }
+    QString currentUserLabel() const;
+    int currentUserPlaceCount() const { return current_user_place_count_; }
 
     void bindNetwork(CaneUdpReceiver* cane, AndroidWsHub* android);
 
@@ -144,6 +150,7 @@ signals:
     void ttsHistoryChanged();
     void caneTelemetryChanged();
     void radarChanged();
+    void userChanged();
 
 private slots:
     void onCanePacket(bool hasImu,
@@ -154,6 +161,7 @@ private slots:
     void onAndroidCmd(const QString& action, const QJsonObject& payload);
     void onTtsReport(const QString& text, const QString& source,
                      const QString& priority);
+    void onAndroidUserSync(const QString& action, const QJsonObject& payload);
     void onCaneOnlineChanged(bool online);
     void onAndroidOnlineChanged(bool online);
     void onNavStateTimer();
@@ -181,6 +189,7 @@ private:
                      bool speakNow);
     void publishNavState(bool immediate);
     void sendSceneMetaToAndroid();
+    QString userDataDir() const;
     void applyCalibration(double xM, double yM, double yawRad);
     void resetSceneState();
     void syncImuSourceConfig(const ImuSample& imu);
@@ -270,5 +279,10 @@ private:
     double origin_ym_{0.0};
     QList<QJsonObject> pois_;
     QVariantList pois_view_;
+
+    // 用户档案（来自平板 user_sync，落盘到 users/<userId>.json）
+    QString current_user_id_;
+    QString current_user_name_;
+    int current_user_place_count_{0};
 };
 }  // namespace pathguard

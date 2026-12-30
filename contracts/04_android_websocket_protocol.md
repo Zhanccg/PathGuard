@@ -18,6 +18,9 @@
 | **Android $\rightarrow$ PC** | `"cmd"` | 用户点击大按钮、音量键盲操或大模型解析出目的地时按需发送 | 选目的地（`set_destination`）、校准起点（`calibrate_origin`）、取消导航（`cancel_navigation`） |
 | **Android $\rightarrow$ PC** | `"phone_imu"` | 开启平板/手机「定位 开」时 `50 Hz`（`ImuCollector.java` 已实现） | 上报 Android 9 轴 `TYPE_ROTATION_VECTOR` + 加速度/角速度，供 PC 端 `PdrMapMatcher::updateWithDualImu()` 与 JY61P 做**室内双 IMU 互补融合与断连互备** |
 | **Android $\rightarrow$ PC** *(可选扩展)* | `"amap_location"` | 室外高德定位回调时 `0.5 Hz`（`AmapPanel.java` 间隔 `2000ms`） | 向 PC 端 `IIndoorOutdoorFusionEngine` 上报高德经纬度与精度，触发室内外自动平滑切换与入室自动初始化 MCL-PDR（未接入时完全向后兼容） |
+| **Android $\rightarrow$ PC** *(扩展)* | `"user_sync"` | 连接建立、登录/切换账号、常去地点或偏好变化、注销账号时按需发送 | 用户档案（昵称、个性化偏好、常去地点）保存 / 拉取 / 删除，由 PC 端按账号落盘，用于大屏展示与换机恢复 |
+| **PC $\rightarrow$ Android** *(扩展)* | `"user_profile"` | 收到 `user_sync` 且 `action="pull"` 时回 1 次 | 回传电脑端保存的该账号档案（未找到时 `found:false`） |
+| **PC $\rightarrow$ Android** *(扩展)* | `"user_sync_ack"` | 收到 `user_sync` 的 `save/delete` 并落盘后回 1 次 | 确认电脑端已保存 / 已删除，附当前常去地点数量 |
 
 ---
 
@@ -146,3 +149,65 @@
 }
 ```
 成员 3 收到后直接填入 `AmapLocationSample` 喂给 `IIndoorOutdoorFusionEngine::update()` 即可实现建筑出入口滞回切换、室外 50Hz 步态平滑插值及室外入室自动初始化 MCL-PDR。
+
+### 4. 用户档案同步帧（上行 `type:"user_sync"`，下行 `type:"user_profile"` / `type:"user_sync_ack"`，扩展）
+
+平板端每个本地账号（`userId = local_<用户名 SHA-256 前 6 字节>`，同名账号在任意设备一致）拥有独立的常去地点与偏好。连上 Qt 中控端后，平板作为**主存储**，把当前账号档案同步一份到中控端做**账号级备份与换机/重装恢复**。
+
+**上行 `user_sync`（Android → PC）**
+```json
+{
+  "type": "user_sync",
+  "action": "save",
+  "ts": 1767160000000,
+  "userId": "local_6c94e35ccc35",
+  "username": "2002",
+  "nickname": "张同学",
+  "loginType": "local",
+  "prefs": {
+    "ttsRate": 1.0,
+    "verbosity": 1,
+    "defaultOutdoor": false,
+    "welcomeEnabled": true,
+    "autoRemember": true
+  },
+  "places": [
+    { "name": "讲台", "poiId": "poi_podium", "xM": 3.2, "yM": 4.5, "count": 5, "lastAt": 1767150000000 }
+  ],
+  "updatedAt": 1767160000000
+}
+```
+`action` 取值：
+- `"save"`：全量快照 upsert（平板每次连接建立、登录/切换账号、改昵称、改偏好、增删/清空常去地点、导入备份、从设置页返回时发送）；`pull` / `delete` 只需 `type/action/ts/userId/username/nickname/loginType`。
+- `"pull"`：本机没有常去地点（新装、重装或用同名账号重建）时，连上电脑端后请求恢复该 `userId` 的档案。
+- `"delete"`：注销账号时通知电脑端删除该账号档案。
+
+**PC 端落盘（成员 3：`DisplayHubController::onAndroidUserSync`）**
+- 保存目录：`PATHGUARD_USER_DIR` 环境变量指定；未设置时为 `QStandardPaths::AppDataLocation + "/users"`（Windows 约 `%APPDATA%/PathGuard/PathGuardHub/users/`），文件名 `<userId>.json`，使用 `QSaveFile` 原子写入。
+- 只保存 `userId/username/nickname/loginType/prefs/places/updatedAt/serverSavedAt`；**密码盐值与哈希永不上行**。
+- 收到 `save` 后更新当前用户属性（`currentUserId/currentUserLabel/currentUserPlaceCount`，QML 顶部状态栏显示）并回 `user_sync_ack`。
+
+**下行 `user_profile`（PC → Android，仅响应 `pull`）**
+```json
+{
+  "type": "user_profile",
+  "found": true,
+  "userId": "local_6c94e35ccc35",
+  "username": "2002",
+  "nickname": "张同学",
+  "loginType": "local",
+  "prefs": { "ttsRate": 1.0, "verbosity": 1, "defaultOutdoor": false, "welcomeEnabled": true, "autoRemember": true },
+  "places": [
+    { "name": "讲台", "poiId": "poi_podium", "xM": 3.2, "yM": 4.5, "count": 5, "lastAt": 1767150000000 }
+  ],
+  "updatedAt": 1767160000000,
+  "serverSavedAt": 1767160000123
+}
+```
+未命中时返回 `{"type":"user_profile","found":false,"userId":"..."}`。平板端只接受与当前登录账号 `userId` 一致的档案，按“同名地点取较大使用次数与最近时间、偏好字段覆盖”的规则合并，并通过语音/提示告知“已从电脑端恢复个人数据”，随后回写一份 `save` 保持两端一致。
+
+**下行 `user_sync_ack`（PC → Android）**
+```json
+{ "type": "user_sync_ack", "userId": "local_6c94e35ccc35", "ok": true, "places": 3, "serverSavedAt": 1767160000123 }
+```
+平板「我的 → 账号与个人数据」弹窗据此显示“电脑端备份：已同步（N 个常去地点）”或“未连接，仅本机保存”。未接入该扩展时，平板端发送的 `user_sync` 会被旧版 Hub 静默忽略，本地功能不受影响（向后兼容）。

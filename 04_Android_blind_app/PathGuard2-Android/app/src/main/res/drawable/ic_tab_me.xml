@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 简约线性个人中心：主色描边头像与肩部 + 橙色状态点 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1B6B7A"
+        android:strokeWidth="1.8"
+        android:pathData="M12,7.4m-3.5,0a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+    <path
+        android:fillColor="#B5EAEE"
+        android:strokeColor="#1B6B7A"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.6,20.2c0,-3.9 3.3,-6.4 7.4,-6.4s7.4,2.5 7.4,6.4" />
+    <path
+        android:fillColor="#B3590C"
+        android:pathData="M18.2,14.6m-1.4,0a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0z" />
+</vector>

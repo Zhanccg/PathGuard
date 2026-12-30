@@ -18,6 +18,8 @@
 
         <include layout="@layout/view_memory" />
 
+        <include layout="@layout/view_me" />
+
         <include
             android:id="@+id/backend_panel"
             layout="@layout/view_backend" />
@@ -181,6 +183,43 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="收藏"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- 我的 -->
+        <LinearLayout
+            android:id="@+id/nav_me"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:id="@+id/nav_me_box"
+                android:layout_width="38dp"
+                android:layout_height="24dp">
+
+                <ImageView
+                    android:id="@+id/nav_me_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_tab_me" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/nav_me_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="我的"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>

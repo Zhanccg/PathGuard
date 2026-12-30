@@ -1,5 +1,7 @@
 package com.pathguard2.app;
 
+import android.content.Context;
+
 import java.util.Locale;
 
 /**
@@ -8,7 +10,7 @@ import java.util.Locale;
  */
 public class Narrator {
     private final VoiceHaptic voice;
-
+    private final Context context;
 
     private boolean connKnown = false;
     private boolean connected = false;
@@ -19,7 +21,8 @@ public class Narrator {
     private long lastPeriodicAt = 0;
     private long lastConnSpeakAt = 0;
 
-    public Narrator(VoiceHaptic voice) {
+    public Narrator(Context context, VoiceHaptic voice) {
+        this.context = context.getApplicationContext();
         this.voice = voice;
     }
 
@@ -68,6 +71,9 @@ public class Narrator {
         String status = f.status == null ? "" : f.status;
         int alert = f.alertLevel;
         String goal = f.goalName == null ? "" : f.goalName;
+        int verbosity = UserPrefs.get(context).verbosity;
+        boolean brief = verbosity == UserPrefs.VERBOSITY_BRIEF;
+        boolean detailed = verbosity == UserPrefs.VERBOSITY_DETAILED;
 
         String text = null;
         boolean urgent = false;
@@ -76,19 +82,24 @@ public class Narrator {
             String prev = lastStatus;
             if ("navigating".equals(status)) {
                 if (!"replanning".equals(prev)) {
-                    text = (goal.isEmpty() ? "开始导航" : "开始导航，前往" + goal)
-                            + "，剩余" + fmt(f.remainDistM) + "米，请跟随语音引导前行";
+                    if (brief) {
+                        text = goal.isEmpty() ? "开始导航" : "开始导航，前往" + goal;
+                    } else {
+                        text = (goal.isEmpty() ? "开始导航" : "开始导航，前往" + goal)
+                                + "，剩余" + fmt(f.remainDistM) + "米，请跟随语音引导前行";
+                        if (detailed) text += "，前方障碍距离" + fmt(f.frontDistM) + "米";
+                    }
                 }
                 lastPeriodicAt = now;
             } else if ("replanning".equals(status)) {
-                if (!"replanning".equals(prev)) text = "正在重新规划路线";
+                if (!brief && !"replanning".equals(prev)) text = "正在重新规划路线";
             } else if ("arrived".equals(status)) {
                 if (!"arrived".equals(prev)) {
                     text = (goal.isEmpty() ? "已到达目的地" : "已到达目的地" + goal)
-                            + "，导航结束。可以按住屏幕说新的目的地。";
+                            + (brief ? "，导航结束。" : "，导航结束。可以按住屏幕说新的目的地。");
                 }
             } else if ("blocked".equals(status)) {
-                if (!"blocked".equals(prev)) text = "前方受阻，正在重新规划";
+                if (!brief && !"blocked".equals(prev)) text = "前方受阻，正在重新规划";
             } else if ("idle".equals(status)) {
                 if ("navigating".equals(prev) || "replanning".equals(prev)
                         || "blocked".equals(prev) || "arrived".equals(prev)) {
@@ -102,14 +113,16 @@ public class Narrator {
                 text = "危险，请立即停步";
                 urgent = true;
             } else if (alert == 2) {
-                String dir = "";
-                if ("avoid_left".equals(f.vibrationMode)) dir = "，请向左绕行";
-                else if ("avoid_right".equals(f.vibrationMode)) dir = "，请向右绕行";
-                text = "前方" + fmt(f.frontDistM) + "米有障碍" + (dir.isEmpty() ? "，请注意绕行" : dir);
-            } else {
+                if (!brief) {
+                    String dir = "";
+                    if ("avoid_left".equals(f.vibrationMode)) dir = "，请向左绕行";
+                    else if ("avoid_right".equals(f.vibrationMode)) dir = "，请向右绕行";
+                    text = "前方" + fmt(f.frontDistM) + "米有障碍" + (dir.isEmpty() ? "，请注意绕行" : dir);
+                }
+            } else if (!brief) {
                 text = "注意，前方" + fmt(f.frontDistM) + "米有障碍";
             }
-        } else if (alert < lastAlert && alert == 0 && lastAlert >= 2
+        } else if (!brief && alert < lastAlert && alert == 0 && lastAlert >= 2
                 && ("navigating".equals(status) || "replanning".equals(status))) {
             text = "前方障碍已清除，可以继续前行";
         }
@@ -118,8 +131,10 @@ public class Narrator {
         lastAlert = alert;
 
         if (text == null) {
+            if (brief) return;
             boolean navigating = "navigating".equals(status) || "replanning".equals(status);
-            if (navigating && lastPeriodicAt > 0 && now - lastPeriodicAt >= AppConfig.NARRATOR_PERIODIC_MS) {
+            long periodicMs = detailed ? AppConfig.NARRATOR_PERIODIC_MS / 2 : AppConfig.NARRATOR_PERIODIC_MS;
+            if (navigating && lastPeriodicAt > 0 && now - lastPeriodicAt >= periodicMs) {
                 lastPeriodicAt = now;
                 if (!hasPcTts) {
                     String t = "正在前往" + (goal.isEmpty() ? "目的地" : goal)

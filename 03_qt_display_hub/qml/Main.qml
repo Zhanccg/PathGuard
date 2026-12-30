@@ -61,6 +61,14 @@ Window {
                     font.bold: true
                 }
 
+                Text {
+                    visible: hub.currentUserId.length > 0
+                    text: "用户: " + hub.currentUserLabel + " · 常去地点 " + hub.currentUserPlaceCount
+                    color: themeCyan
+                    font.pixelSize: 12
+                    Layout.leftMargin: 10
+                }
+
                 Item { Layout.fillWidth: true }
 
                 Rectangle {

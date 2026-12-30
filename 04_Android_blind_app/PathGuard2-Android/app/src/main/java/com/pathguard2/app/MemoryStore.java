@@ -12,11 +12,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 常去地点记忆库：本地持久化，按使用次数排序，越用越顺手。
+ * 常去地点记忆库：按登录用户隔离持久化，按使用次数排序，越用越顺手。
+ * 兼容旧版本保存在 "places" 下的本机收藏，首次读取自动迁移。
  */
 public class MemoryStore {
     private static final String PREF = "pathguard_memory";
-    private static final String KEY = "places";
+    private static final String LEGACY_KEY = "places";
 
     public static class Place {
         public String name = "";
@@ -28,16 +29,41 @@ public class MemoryStore {
     }
 
     private final SharedPreferences prefs;
+    private final String key;
     private final List<Place> places = new ArrayList<>();
 
     public MemoryStore(Context context) {
+        this(context, UserSession.current(context).userId);
+    }
+
+    public MemoryStore(Context context, String userId) {
         prefs = context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        key = keyFor(userId);
         load();
+    }
+
+    private static String keyFor(String userId) {
+        if (userId == null || userId.isEmpty() || UserSession.TYPE_GUEST.equals(userId)) {
+            return "places_guest";
+        }
+        return "places_" + userId.replaceAll("[^A-Za-z0-9_\\-]", "_");
     }
 
     private void load() {
         places.clear();
-        String raw = prefs.getString(KEY, "");
+        String raw = prefs.getString(key, "");
+        if (raw == null || raw.isEmpty()) {
+            // 旧版本未分用户的收藏归入游客态，避免每个新账号重复继承
+            String legacy = prefs.getString(LEGACY_KEY, "");
+            if (legacy != null && !legacy.isEmpty()) {
+                String guestRaw = prefs.getString("places_guest", "");
+                if (guestRaw == null || guestRaw.isEmpty()) {
+                    prefs.edit().putString("places_guest", legacy).apply();
+                }
+                prefs.edit().remove(LEGACY_KEY).apply();
+                if ("places_guest".equals(key)) raw = legacy;
+            }
+        }
         if (raw == null || raw.isEmpty()) return;
         try {
             JSONArray arr = new JSONArray(raw);
@@ -56,7 +82,7 @@ public class MemoryStore {
         } catch (Exception ignored) { }
     }
 
-    private void save() {
+    public void save() {
         JSONArray arr = new JSONArray();
         for (Place p : places) {
             try {
@@ -70,7 +96,107 @@ public class MemoryStore {
                 arr.put(o);
             } catch (Exception ignored) { }
         }
-        prefs.edit().putString(KEY, arr.toString()).apply();
+        prefs.edit().putString(key, arr.toString()).apply();
+    }
+
+    /** 游客态先体验、登录后把已收藏的地点并入真实账号，避免数据丢失 */
+    public static void mergeGuestInto(Context context, String targetUserId) {
+        if (targetUserId == null || targetUserId.isEmpty()
+                || UserSession.TYPE_GUEST.equals(targetUserId)) return;
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        String guestRaw = prefs.getString("places_guest", "");
+        if (guestRaw == null || guestRaw.isEmpty()) return;
+        String targetKey = keyFor(targetUserId);
+        String targetRaw = prefs.getString(targetKey, "");
+        try {
+            JSONArray merged = new JSONArray(
+                    targetRaw == null || targetRaw.isEmpty() ? "[]" : targetRaw);
+            JSONArray guest = new JSONArray(guestRaw);
+            for (int i = 0; i < guest.length(); i++) {
+                JSONObject gp = guest.optJSONObject(i);
+                if (gp == null) continue;
+                String name = gp.optString("name", "");
+                if (name.isEmpty()) continue;
+                boolean found = false;
+                for (int j = 0; j < merged.length(); j++) {
+                    JSONObject tp = merged.optJSONObject(j);
+                    if (tp != null && name.equals(tp.optString("name", ""))) {
+                        tp.put("count", tp.optInt("count", 1) + gp.optInt("count", 1));
+                        tp.put("lastAt", Math.max(tp.optLong("lastAt", 0), gp.optLong("lastAt", 0)));
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) merged.put(gp);
+            }
+            prefs.edit().putString(targetKey, merged.toString())
+                    .remove("places_guest").remove("places_guest_local").apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** 注销账号时删除该用户的常去地点数据 */
+    public static void deleteUserData(Context context, String userId) {
+        if (userId == null || userId.isEmpty()) return;
+        context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .edit().remove(keyFor(userId)).apply();
+    }
+
+    /**
+     * 合并电脑端同步下来的常去地点：同名地点取较大的使用次数与最近使用时间，
+     * 不存在的追加；返回本次新增的数量。
+     */
+    public int mergePlaces(JSONArray arr) {
+        if (arr == null) return 0;
+        int added = 0;
+        boolean changed = false;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            String name = o.optString("name", "").trim();
+            if (name.isEmpty()) continue;
+            Place hit = null;
+            for (Place p : places) {
+                if (p.name.equals(name)) {
+                    hit = p;
+                    break;
+                }
+            }
+            if (hit == null) {
+                hit = new Place();
+                hit.name = name;
+                hit.poiId = o.optString("poiId", "");
+                hit.xM = o.optDouble("xM", 0);
+                hit.yM = o.optDouble("yM", 0);
+                hit.count = Math.max(1, o.optInt("count", 1));
+                hit.lastAt = o.optLong("lastAt", 0);
+                places.add(hit);
+                added++;
+                changed = true;
+            } else {
+                String poiId = o.optString("poiId", "");
+                if (!poiId.isEmpty() && !poiId.equals(hit.poiId)) {
+                    hit.poiId = poiId;
+                    changed = true;
+                }
+                double xM = o.optDouble("xM", hit.xM);
+                double yM = o.optDouble("yM", hit.yM);
+                if (xM != hit.xM || yM != hit.yM) {
+                    hit.xM = xM;
+                    hit.yM = yM;
+                    changed = true;
+                }
+                int count = Math.max(hit.count, o.optInt("count", 1));
+                long at = Math.max(hit.lastAt, o.optLong("lastAt", 0));
+                if (count != hit.count || at != hit.lastAt) {
+                    hit.count = count;
+                    hit.lastAt = at;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) save();
+        return added;
     }
 
     /** 返回按使用次数、最近使用时间排序的副本 */

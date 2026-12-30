@@ -12,6 +12,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
 #include <QVariantMap>
@@ -273,9 +276,116 @@ void DisplayHubController::bindNetwork(CaneUdpReceiver* cane,
                 this, &DisplayHubController::onAndroidCmd);
         connect(android_ws_, &AndroidWsHub::ttsReportReceived,
                 this, &DisplayHubController::onTtsReport);
+        connect(android_ws_, &AndroidWsHub::clientUserSyncReceived,
+                this, &DisplayHubController::onAndroidUserSync);
         connect(android_ws_, &AndroidWsHub::clientConnectionChanged,
                 this, &DisplayHubController::onAndroidOnlineChanged);
     }
+}
+
+// ---------------- 契约 04 扩展：用户档案存储 ----------------
+
+QString DisplayHubController::userDataDir() const {
+    QString dir = qEnvironmentVariable("PATHGUARD_USER_DIR");
+    if (dir.isEmpty()) {
+        dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (dir.isEmpty()) dir = QDir::homePath() + QStringLiteral("/.pathguard");
+        dir += QStringLiteral("/users");
+    }
+    return dir;
+}
+
+QString DisplayHubController::currentUserLabel() const {
+    if (current_user_id_.isEmpty()) return QStringLiteral("未登录");
+    return current_user_name_.isEmpty() ? current_user_id_ : current_user_name_;
+}
+
+/**
+ * 平板上行 user_sync：
+ *  - save  ：把账号档案（昵称/偏好/常去地点）落盘到 users/<userId>.json，并回发 user_sync_ack；
+ *  - pull  ：读取该账号档案，通过 user_profile 回传给平板（换机/重装恢复）；
+ *  - delete：注销账号时删除该账号档案。
+ */
+void DisplayHubController::onAndroidUserSync(const QString& action,
+                                             const QJsonObject& payload) {
+    const QString uid = payload.value("userId").toString().trimmed();
+    static const QRegularExpression idRe(QStringLiteral("^[A-Za-z0-9_-]{1,64}$"));
+    if (!idRe.match(uid).hasMatch()) {
+        qWarning() << "user_sync: invalid userId" << uid;
+        return;
+    }
+    const QDir dir(userDataDir());
+    const QString filePath = dir.filePath(uid + QStringLiteral(".json"));
+
+    if (action == QStringLiteral("delete")) {
+        if (QFile::exists(filePath)) QFile::remove(filePath);
+        if (current_user_id_ == uid) {
+            current_user_id_.clear();
+            current_user_name_.clear();
+            current_user_place_count_ = 0;
+            emit userChanged();
+        }
+        if (android_ws_) {
+            android_ws_->sendUserSyncAck(uid, true, 0,
+                QDateTime::currentMSecsSinceEpoch());
+        }
+        qInfo() << "user_sync: deleted" << filePath;
+        return;
+    }
+
+    if (action == QStringLiteral("pull")) {
+        QJsonObject resp;
+        resp["found"] = false;
+        resp["userId"] = uid;
+        QFile f(filePath);
+        if (f.open(QIODevice::ReadOnly)) {
+            const auto doc = QJsonDocument::fromJson(f.readAll());
+            if (doc.isObject()) {
+                resp = doc.object();
+                resp["found"] = true;
+            }
+            f.close();
+        }
+        if (android_ws_) android_ws_->sendUserProfile(resp);
+        qInfo() << "user_sync: pull" << uid << "found=" << resp.value("found").toBool();
+        return;
+    }
+
+    if (action != QStringLiteral("save")) return;
+
+    QJsonObject record = payload;
+    record.remove(QStringLiteral("type"));
+    record.remove(QStringLiteral("action"));
+    record["userId"] = uid;
+    const qint64 savedAt = QDateTime::currentMSecsSinceEpoch();
+    record["serverSavedAt"] = static_cast<double>(savedAt);
+
+    dir.mkpath(QStringLiteral("."));
+    QSaveFile saveFile(filePath);
+    if (!saveFile.open(QIODevice::WriteOnly)) {
+        qWarning() << "user_sync: cannot write" << filePath;
+        if (android_ws_) android_ws_->sendUserSyncAck(uid, false, 0, savedAt);
+        return;
+    }
+    saveFile.write(QJsonDocument(record).toJson(QJsonDocument::Indented));
+    if (!saveFile.commit()) {
+        qWarning() << "user_sync: commit failed" << filePath;
+        if (android_ws_) android_ws_->sendUserSyncAck(uid, false, 0, savedAt);
+        return;
+    }
+
+    const QString nickname = record.value("nickname").toString();
+    const QString username = record.value("username").toString();
+    current_user_id_ = uid;
+    current_user_name_ = !nickname.isEmpty() ? nickname
+                       : (!username.isEmpty() ? username : uid);
+    current_user_place_count_ = record.value("places").toArray().size();
+    emit userChanged();
+    if (android_ws_) {
+        android_ws_->sendUserSyncAck(uid, true, current_user_place_count_, savedAt);
+    }
+    qInfo() << "user_sync: saved" << filePath
+            << "places=" << current_user_place_count_;
 }
 
 double DisplayHubController::canePacketRateHz() const {

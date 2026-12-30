@@ -51,6 +51,10 @@ AndroidWsHub::AndroidWsHub(uint16_t port, QObject* parent)
                     emit clientCmdReceived(
                         o.value("action").toString(),
                         o.value("payload").toObject());
+                } else if (type == QStringLiteral("user_sync")) {
+                    // 契约 04 扩展：用户档案同步/拉取/删除，交给控制器落盘
+                    emit clientUserSyncReceived(
+                        o.value("action").toString(), o);
                 } else if (type == QStringLiteral("phone_imu")) {
                     // 契约 04: 单位已为 g / deg/s / deg
                     ImuSample imu{};
@@ -149,6 +153,23 @@ void AndroidWsHub::sendSceneMeta(const QString& sceneId,
 void AndroidWsHub::sendNavState(const QJsonObject& navStateObj) {
     QJsonObject obj = navStateObj;
     obj["type"] = QStringLiteral("nav_state");
+    broadcastObject(obj);
+}
+
+void AndroidWsHub::sendUserProfile(const QJsonObject& profileObj) {
+    QJsonObject obj = profileObj;
+    obj["type"] = QStringLiteral("user_profile");
+    broadcastObject(obj);
+}
+
+void AndroidWsHub::sendUserSyncAck(const QString& userId, bool ok, int places,
+                                   qint64 serverSavedAt) {
+    QJsonObject obj;
+    obj["type"] = QStringLiteral("user_sync_ack");
+    obj["userId"] = userId;
+    obj["ok"] = ok;
+    obj["places"] = places;
+    obj["serverSavedAt"] = static_cast<double>(serverSavedAt);
     broadcastObject(obj);
 }
 

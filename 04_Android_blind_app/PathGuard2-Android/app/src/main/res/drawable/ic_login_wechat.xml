@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 大气泡 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17,6C9.3,6 3,11.4 3,18c0,3.8 2.1,7.2 5.4,9.5L7,34l6.8-3.5c1,0.2 2.1,0.3 3.2,0.3 0.6,0 1.2,0 1.8,-0.1 -0.5,-1.6 -0.8,-3.3 -0.8,-5 0,-6.8 6,-12.3 13.5,-12.6C30.2,9.2 24.2,6 17,6z" />
+    <!-- 小气泡（绿色描边区分层次） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#07C160"
+        android:strokeWidth="1.5"
+        android:pathData="M31,18c-6.6,0 -12,4.5 -12,10s5.4,10 12,10c1.3,0 2.6,-0.2 3.8,-0.5L41,41l-1.2,-5.3c2.6,-1.8 4.2,-4.5 4.2,-7.7 0,-5.5 -5.4,-10 -12,-10z" />
+    <!-- 眼睛 -->
+    <path
+        android:fillColor="#07C160"
+        android:pathData="M12,15a2,2 0 1,0 0.1,0zM21,15a2,2 0 1,0 0.1,0zM27,26a1.8,1.8 0 1,0 0.1,0zM35,26a1.8,1.8 0 1,0 0.1,0z" />
+</vector>

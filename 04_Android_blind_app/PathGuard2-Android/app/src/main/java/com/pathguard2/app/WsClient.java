@@ -41,6 +41,12 @@ public class WsClient {
     private Protocol.StatusCallback statusHandler;
     private Protocol.SceneMetaCallback sceneHandler;
     private Protocol.NavStateCallback navHandler;
+    /** 电脑端回传的用户档案（user_profile） */
+    public interface UserProfileCallback { void onUserProfile(JSONObject profile); }
+    /** 电脑端保存用户档案后的确认（user_sync_ack） */
+    public interface UserSyncAckCallback { void onUserSyncAck(JSONObject ack); }
+    private UserProfileCallback userProfileHandler;
+    private UserSyncAckCallback userSyncAckHandler;
 
     private final Runnable reconnectRunnable = new Runnable() {
         @Override
@@ -55,6 +61,8 @@ public class WsClient {
     public void setOnStatus(Protocol.StatusCallback cb) { this.statusHandler = cb; }
     public void setOnSceneMeta(Protocol.SceneMetaCallback cb) { this.sceneHandler = cb; }
     public void setOnNavState(Protocol.NavStateCallback cb) { this.navHandler = cb; }
+    public void setOnUserProfile(UserProfileCallback cb) { this.userProfileHandler = cb; }
+    public void setOnUserSyncAck(UserSyncAckCallback cb) { this.userSyncAckHandler = cb; }
 
     public boolean isConnected() { return connected; }
 
@@ -200,6 +208,14 @@ public class WsClient {
             post(() -> {
                 if (navHandler != null) navHandler.onNavState(frame);
             });
+        } else if ("user_profile".equals(msgType)) {
+            post(() -> {
+                if (userProfileHandler != null) userProfileHandler.onUserProfile(obj);
+            });
+        } else if ("user_sync_ack".equals(msgType)) {
+            post(() -> {
+                if (userSyncAckHandler != null) userSyncAckHandler.onUserSyncAck(obj);
+            });
         } else {
             Log.w(TAG, "[WS] 未知的 type: " + msgType + "（契约要求 scene_meta / nav_state）");
         }
@@ -250,6 +266,14 @@ public class WsClient {
         } catch (JSONException e) {
             Log.e(TAG, "发送高德定位失败：" + e.getMessage());
         }
+    }
+
+    /** 上行扩展：用户档案同步 / 拉取 / 删除（契约 04 user_sync） */
+    public boolean sendUserSync(JSONObject frame) {
+        if (!connected || ws == null || frame == null) return false;
+        boolean ok = ws.send(frame.toString());
+        if (!ok) Log.w(TAG, "发送用户档案失败：连接已关闭");
+        return ok;
     }
 
     /** 上行扩展：平板实际 TTS 播报文本，实时同步给电脑端前端展示 */

@@ -4,14 +4,14 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 地图定位 pin：主色外形 + 白心 + 强调橙内点 -->
+    <!-- 简约线性定位：主色描边 + 浅青底 + 橙色中心点 -->
     <path
-        android:fillColor="#1B6B7A"
-        android:pathData="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,9m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+        android:fillColor="#B5EAEE"
+        android:strokeColor="#1B6B7A"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M12,21c0,0 7,-6.2 7,-11.8a7,7 0 1,0 -14,0C5,14.8 12,21 12,21z" />
     <path
         android:fillColor="#B3590C"
-        android:pathData="M12,9m-2,0a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+        android:pathData="M12,9.2m-2.4,0a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0z" />
 </vector>
