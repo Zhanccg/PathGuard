@@ -56,7 +56,11 @@ public final class UserSync {
             prefs.put("defaultOutdoor", p.defaultOutdoor);
             prefs.put("welcomeEnabled", p.welcomeEnabled);
             prefs.put("autoRemember", p.autoRemember);
+            prefs.put("hapticLevel", p.hapticLevel);
+            prefs.put("voiceCancelDirect", p.voiceCancelDirect);
+            prefs.put("smartSuggest", p.smartSuggest);
             frame.put("prefs", prefs);
+            frame.put("aliases", p.aliases == null ? new JSONObject() : p.aliases);
 
             JSONArray places = new JSONArray();
             MemoryStore store = new MemoryStore(ctx, user.userId);
@@ -117,8 +121,40 @@ public final class UserSync {
                 p.autoRemember = autoRemember;
                 prefsChanged = true;
             }
-            if (prefsChanged) p.save();
+            int haptic = prefs.optInt("hapticLevel", p.hapticLevel);
+            if (haptic >= UserPrefs.HAPTIC_SOFT && haptic <= UserPrefs.HAPTIC_STRONG
+                    && haptic != p.hapticLevel) {
+                p.hapticLevel = haptic;
+                prefsChanged = true;
+            }
+            boolean voiceCancelDirect = prefs.optBoolean("voiceCancelDirect", p.voiceCancelDirect);
+            if (voiceCancelDirect != p.voiceCancelDirect) {
+                p.voiceCancelDirect = voiceCancelDirect;
+                prefsChanged = true;
+            }
+            boolean smartSuggest = prefs.optBoolean("smartSuggest", p.smartSuggest);
+            if (smartSuggest != p.smartSuggest) {
+                p.smartSuggest = smartSuggest;
+                prefsChanged = true;
+            }
         }
+        JSONObject aliases = profile.optJSONObject("aliases");
+        if (aliases != null && aliases.length() > 0) {
+            try {
+                if (p.aliases == null) p.aliases = new JSONObject();
+                java.util.Iterator<String> it = aliases.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    String v = aliases.optString(k, "");
+                    if (k.isEmpty() || v.isEmpty()) continue;
+                    if (!v.equals(p.aliases.optString(k, ""))) {
+                        p.aliases.put(k, v);
+                        prefsChanged = true;
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
+        if (prefsChanged) p.save();
         res.prefsUpdated = prefsChanged;
 
         MemoryStore store = new MemoryStore(ctx, user.userId);

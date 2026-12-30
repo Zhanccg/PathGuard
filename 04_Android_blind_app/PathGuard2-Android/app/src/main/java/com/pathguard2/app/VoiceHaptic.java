@@ -365,8 +365,11 @@ public class VoiceHaptic {
             return;
         }
         try {
-            VibrationEffect effect = VibrationEffect.createOneShot(
-                    durationMs, VibrationEffect.DEFAULT_AMPLITUDE);
+            // 个性化震动强度：轻柔 90 / 标准 180 / 强力 255（按账号偏好）
+            int level = UserPrefs.get(appContext).hapticLevel;
+            int amplitude = level <= UserPrefs.HAPTIC_SOFT ? 90
+                    : (level >= UserPrefs.HAPTIC_STRONG ? 255 : 180);
+            VibrationEffect effect = VibrationEffect.createOneShot(durationMs, amplitude);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 vibrator.vibrate(effect,
                         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));

@@ -21,6 +21,7 @@
 | **Android $\rightarrow$ PC** *(扩展)* | `"user_sync"` | 连接建立、登录/切换账号、常去地点或偏好变化、注销账号时按需发送 | 用户档案（昵称、个性化偏好、常去地点）保存 / 拉取 / 删除，由 PC 端按账号落盘，用于大屏展示与换机恢复 |
 | **PC $\rightarrow$ Android** *(扩展)* | `"user_profile"` | 收到 `user_sync` 且 `action="pull"` 时回 1 次 | 回传电脑端保存的该账号档案（未找到时 `found:false`） |
 | **PC $\rightarrow$ Android** *(扩展)* | `"user_sync_ack"` | 收到 `user_sync` 的 `save/delete` 并落盘后回 1 次 | 确认电脑端已保存 / 已删除，附当前常去地点数量 |
+| **PC $\rightarrow$ Android** *(扩展)* | `"user_stats"` | 收到 `user_sync(save)` 落盘后、每次步态会话保存后 | 下发该账号的步态统计摘要，供平板「我的」页展示步态档案并用于个性化 |
 
 ---
 
@@ -169,10 +170,14 @@
     "verbosity": 1,
     "defaultOutdoor": false,
     "welcomeEnabled": true,
-    "autoRemember": true
+    "autoRemember": true,
+    "hapticLevel": 1,
+    "voiceCancelDirect": true,
+    "smartSuggest": true
   },
+  "aliases": { "开会的地方": "讲台" },
   "places": [
-    { "name": "讲台", "poiId": "poi_podium", "xM": 3.2, "yM": 4.5, "count": 5, "lastAt": 1767150000000 }
+    { "name": "讲台", "poiId": "poi_podium", "xM": 3.2, "yM": 4.5, "count": 5, "lastAt": 1767150000000, "hours": [0,0,0,0,0,0,0,0,2,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0] }
   ],
   "updatedAt": 1767160000000
 }
@@ -212,3 +217,35 @@
 { "type": "user_sync_ack", "userId": "local_6c94e35ccc35", "ok": true, "places": 3, "serverSavedAt": 1767160000123 }
 ```
 平板「我的 → 账号与个人数据」弹窗据此显示“电脑端备份：已同步（N 个常去地点）”或“未连接，仅本机保存”。未接入该扩展时，平板端发送的 `user_sync` 会被旧版 Hub 静默忽略，本地功能不受影响（向后兼容）。
+
+> **字段扩展说明**：`prefs` 新增 `hapticLevel`（震动强度 0/1/2）、`voiceCancelDirect`（语音“取消导航”是否免二次确认）、`smartSuggest`（是否按时段推荐常去地点）；`places[]` 新增 `hours`（24 小时使用分布，用于时段推荐）；顶层新增 `aliases`（个人别称，别名→地点名，仅运行时注入本地模型，不训练）。PC 端按整包保存 JSON 的方式无需改动即可透传这些字段，`pull` 时原样回传。
+
+### 5. 步态统计摘要帧（下行 `type:"user_stats"`，扩展）
+
+平板端已解析该帧，电脑端在 `user_sync(save)` 落盘后、以及每次步态会话写入 SQLite 后发送（广播即可）；缺失时平板「我的」页显示“步态档案：连接电脑端并完成导航后自动生成”。
+
+```json
+{
+  "type": "user_stats",
+  "userId": "local_6c94e35ccc35",
+  "ts": 1767160005000,
+  "gait": {
+    "sessions": 6,
+    "totalSteps": 420,
+    "totalDistanceM": 312.5,
+    "totalDurationMs": 305000,
+    "meanStepLenM": 0.58,
+    "meanCadenceSpm": 106.2,
+    "avgSpeedMps": 1.02,
+    "stepLenCv": 0.078,
+    "lastSessionAtMs": 1767160000000
+  }
+}
+```
+字段口径（均来自 `GaitSessionStore` 已存数据，无需新增表）：
+- `sessions`：会话数；`totalSteps` / `totalDistanceM`：累计步数、累计距离；`totalDurationMs`：累计时长。
+- `meanStepLenM`：按步数加权的平均步长；`meanCadenceSpm`：平均步频（步/分）。
+- `avgSpeedMps`：`totalDistanceM / (totalDurationMs/1000)`（无时长记 0）。
+- `stepLenCv`：步长变异系数，取 `AVG(step_length_std_m / step_length_mean_m)`（仅统计非空，无量记 0）。
+- `lastSessionAtMs`：最近一次会话开始时间（无会话可缺省）。
+- 无会话时返回 `"sessions": 0`，其余数值置 0 即可。平板只接受与当前登录账号一致 `userId` 的统计并存入该账号偏好，不影响离线使用。

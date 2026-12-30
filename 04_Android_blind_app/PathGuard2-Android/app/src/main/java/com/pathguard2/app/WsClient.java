@@ -45,8 +45,11 @@ public class WsClient {
     public interface UserProfileCallback { void onUserProfile(JSONObject profile); }
     /** 电脑端保存用户档案后的确认（user_sync_ack） */
     public interface UserSyncAckCallback { void onUserSyncAck(JSONObject ack); }
+    /** 电脑端回传的步态统计摘要（user_stats） */
+    public interface UserStatsCallback { void onUserStats(JSONObject stats); }
     private UserProfileCallback userProfileHandler;
     private UserSyncAckCallback userSyncAckHandler;
+    private UserStatsCallback userStatsHandler;
 
     private final Runnable reconnectRunnable = new Runnable() {
         @Override
@@ -63,6 +66,7 @@ public class WsClient {
     public void setOnNavState(Protocol.NavStateCallback cb) { this.navHandler = cb; }
     public void setOnUserProfile(UserProfileCallback cb) { this.userProfileHandler = cb; }
     public void setOnUserSyncAck(UserSyncAckCallback cb) { this.userSyncAckHandler = cb; }
+    public void setOnUserStats(UserStatsCallback cb) { this.userStatsHandler = cb; }
 
     public boolean isConnected() { return connected; }
 
@@ -215,6 +219,10 @@ public class WsClient {
         } else if ("user_sync_ack".equals(msgType)) {
             post(() -> {
                 if (userSyncAckHandler != null) userSyncAckHandler.onUserSyncAck(obj);
+            });
+        } else if ("user_stats".equals(msgType)) {
+            post(() -> {
+                if (userStatsHandler != null) userStatsHandler.onUserStats(obj);
             });
         } else {
             Log.w(TAG, "[WS] 未知的 type: " + msgType + "（契约要求 scene_meta / nav_state）");

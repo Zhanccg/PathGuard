@@ -26,6 +26,8 @@ public class MemoryStore {
         public double yM = 0;
         public int count = 0;
         public long lastAt = 0L;
+        /** 24 小时分布：每个小时段被选作目的地的次数，用于按时段推荐常去地点 */
+        public int[] hours = new int[24];
     }
 
     private final SharedPreferences prefs;
@@ -77,6 +79,12 @@ public class MemoryStore {
                 p.yM = o.optDouble("yM", 0);
                 p.count = o.optInt("count", 1);
                 p.lastAt = o.optLong("lastAt", 0);
+                JSONArray hours = o.optJSONArray("hours");
+                if (hours != null) {
+                    for (int h = 0; h < 24 && h < hours.length(); h++) {
+                        p.hours[h] = hours.optInt(h, 0);
+                    }
+                }
                 if (!p.name.isEmpty()) places.add(p);
             }
         } catch (Exception ignored) { }
@@ -93,6 +101,9 @@ public class MemoryStore {
                 o.put("yM", p.yM);
                 o.put("count", p.count);
                 o.put("lastAt", p.lastAt);
+                JSONArray hours = new JSONArray();
+                for (int h = 0; h < 24; h++) hours.put(p.hours[h]);
+                o.put("hours", hours);
                 arr.put(o);
             } catch (Exception ignored) { }
         }
@@ -170,6 +181,12 @@ public class MemoryStore {
                 hit.yM = o.optDouble("yM", 0);
                 hit.count = Math.max(1, o.optInt("count", 1));
                 hit.lastAt = o.optLong("lastAt", 0);
+                JSONArray hours = o.optJSONArray("hours");
+                if (hours != null) {
+                    for (int h = 0; h < 24 && h < hours.length(); h++) {
+                        hit.hours[h] = hours.optInt(h, 0);
+                    }
+                }
                 places.add(hit);
                 added++;
                 changed = true;
@@ -192,6 +209,16 @@ public class MemoryStore {
                     hit.count = count;
                     hit.lastAt = at;
                     changed = true;
+                }
+                JSONArray hours = o.optJSONArray("hours");
+                if (hours != null) {
+                    for (int h = 0; h < 24 && h < hours.length(); h++) {
+                        int v = hours.optInt(h, 0);
+                        if (v > hit.hours[h]) {
+                            hit.hours[h] = v;
+                            changed = true;
+                        }
+                    }
                 }
             }
         }
@@ -245,8 +272,33 @@ public class MemoryStore {
         hit.yM = yM;
         hit.count++;
         hit.lastAt = System.currentTimeMillis();
+        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        hit.hours[hour] = Math.min(9999, hit.hours[hour] + 1);
         save();
         return hit;
+    }
+
+    /**
+     * 按时段推荐：在指定小时前后 window 小时内被使用次数最多的常去地点，没有记录返回 null。
+     */
+    public Place suggestForHour(int hour, int window) {
+        if (places.isEmpty()) return null;
+        int h0 = ((hour % 24) + 24) % 24;
+        int w = Math.max(0, Math.min(3, window));
+        Place best = null;
+        int bestScore = 0;
+        for (Place p : places) {
+            int score = 0;
+            for (int d = -w; d <= w; d++) {
+                int h = (h0 + d + 24) % 24;
+                score += p.hours[h];
+            }
+            if (score > bestScore || (score == bestScore && score > 0 && best != null && p.count > best.count)) {
+                bestScore = score;
+                best = p;
+            }
+        }
+        return bestScore > 0 ? best : null;
     }
 
     public void remove(Place place) {

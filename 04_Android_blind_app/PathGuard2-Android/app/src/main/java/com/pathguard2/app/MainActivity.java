@@ -79,7 +79,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int TAB_MAP = 2;
     private static final int TAB_MEMORY = 3;
     private static final int TAB_ME = 4;
-    private static final String HELP_TEXT = "可用语音指令：三击音量上键可随时唤醒语音。播报状态，播报可选目的地，去加目的地名字，下一个，确认，取消导航，打开地图，打开完整界面，打开收藏，退出导航，退出软件，校准起点，打开定位，关闭定位，重连，静音，开启语音，复位地图，三维，二维，演示模式，关闭演示，记忆库，去老地方，记住这里，回主界面，帮助。按住屏幕说话时，音量下键选目的地，音量上键播报状态，长按音量下键确认，长按音量上键结束导航。";
+    private static final String HELP_TEXT = "可用语音指令：三击音量上键可随时唤醒语音。播报状态，播报可选目的地，去加目的地名字，下一个，确认，取消导航，打开地图，打开完整界面，打开收藏，退出导航，退出软件，校准起点，打开定位，关闭定位，重连，静音，开启语音，复位地图，三维，二维，演示模式，关闭演示，记忆库，去老地方，记住这里，把这里记作别名，回主界面，帮助。按住屏幕说话时，音量下键选目的地，音量上键播报状态，长按音量下键确认，长按音量上键结束导航。";
 
     private TextView tvPill, tvStatusDetail, tvLatency;
     private TextView tvSceneName, tvMapSize, tvMode, tvReset;
@@ -129,7 +129,7 @@ public class MainActivity extends AppCompatActivity {
     private String pendingLocalSource = "";
     private final List<Integer> pendingCandidateIdxs = new ArrayList<>();
     private LinearLayout memoryList;
-    private TextView btnMemAdd, btnMemClear, tvMeName, tvMeType, tvMePlaces, btnMeAccount;
+    private TextView btnMemAdd, btnMemClear, tvMeName, tvMeType, tvMePlaces, tvMeGait, btnMeAccount;
     private View btnMeEditNick, btnMeSettings, btnMePassword, btnMeExport, btnMeImport, btnMeClear, btnMeDelete, btnMeTerms;
     private MemoryStore memoryStore;
 
@@ -545,6 +545,7 @@ public class MainActivity extends AppCompatActivity {
         tvMeName = findViewById(R.id.tv_me_name);
         tvMeType = findViewById(R.id.tv_me_type);
         tvMePlaces = findViewById(R.id.tv_me_places);
+        tvMeGait = findViewById(R.id.tv_me_gait);
         btnMeAccount = findViewById(R.id.btn_me_account);
         btnMeEditNick = findViewById(R.id.btn_me_edit_nick);
         btnMeSettings = findViewById(R.id.btn_me_settings);
@@ -901,8 +902,8 @@ public class MainActivity extends AppCompatActivity {
                 reportStatus();
                 break;
             case VoiceCommandParser.CANCEL:
-                // 语音明确说“取消导航”直接结束，不再二次确认；仅误触按钮才需要确认
-                performCancelNavigation();
+                // 语音明确说“取消导航”：默认直接结束；若用户在设置里要求二次确认，则走确认流程
+                handleVoiceCancel();
                 break;
             case VoiceCommandParser.CALIBRATE:
                 requestCalibrate();
@@ -1027,6 +1028,20 @@ public class MainActivity extends AppCompatActivity {
                 .replace("后面", "后排").replace("后边", "后排").replace("后排的", "后排")
                 .replace("前边", "前排").replace("前面", "前排").replace("前排的", "前排")
                 .replace("出口", "门口").replace("大门", "门口").replace("入口", "门口");
+
+        // 个人别称：先按当前账号的别名表映射到真实地点名
+        String aliasTarget = UserPrefs.get(this).resolveAlias(a);
+        if (aliasTarget.isEmpty()) {
+            String stripped = a.replaceFirst("^(带我去|我要去|我想去|导航到|导航去|请去|去|到)", "").trim();
+            if (!stripped.isEmpty() && !stripped.equals(a)) {
+                aliasTarget = UserPrefs.get(this).resolveAlias(stripped);
+            }
+            if (aliasTarget.isEmpty() && !stripped.isEmpty()) a = stripped;
+        }
+        if (!aliasTarget.isEmpty()) {
+            int aliasIdx = findPoiIndexByName(aliasTarget);
+            if (aliasIdx >= 0) return aliasIdx;
+        }
 
         int best = -1;
         int bestScore = 0;
@@ -1220,6 +1235,15 @@ public class MainActivity extends AppCompatActivity {
     private void executePending(String action) {
         if ("cancel_nav".equals(action)) {
             performCancelNavigation();
+        }
+    }
+
+    /** 语音“取消导航”：按账号偏好决定直接结束还是走二次确认 */
+    private void handleVoiceCancel() {
+        if (UserPrefs.get(this).voiceCancelDirect) {
+            performCancelNavigation();
+        } else {
+            onCancelRequested();
         }
     }
 
@@ -1752,6 +1776,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        // 个人别称学习：“把此处记作开会的地方 / 把讲台记作开会的地方”
+        if (tryHandleAliasCommand(text)) return;
+
         // 澄清候选项：第一个/第二个
         if (!pendingCandidateIdxs.isEmpty()) {
             int ord = parseOrdinal(text);
@@ -1779,6 +1806,14 @@ public class MainActivity extends AppCompatActivity {
                 pendingCandidateIdxs.clear();
             }
             handleUserUtterance(text, source);
+            return;
+        }
+
+        // 个人别称直连：“去开会的地方”按别称解析到真实地点，不依赖模型
+        String aliasDest = matchAliasDestination(text);
+        if (aliasDest != null) {
+            pendingCandidateIdxs.clear();
+            handleSelectPoi(aliasDest);
             return;
         }
 
@@ -1817,6 +1852,9 @@ public class MainActivity extends AppCompatActivity {
             }
             ins = ins.replace("{{POIS}}", list.toString());
         }
+        // 个人别称仅运行时注入，不写进模型（换账号/换场地都不影响）
+        String aliasHint = UserPrefs.get(this).aliasPromptHint();
+        if (!aliasHint.isEmpty()) ins = ins + "\n" + aliasHint;
         return ins;
     }
 
@@ -1863,8 +1901,12 @@ public class MainActivity extends AppCompatActivity {
                 reply("当前系统不支持暂停导航，可以说“取消导航”来结束带路。");
                 return "pause_navigation → 回复不支持暂停";
             case "cancel_navigation":
-                performCancelNavigation();
-                return "cancel_navigation → 直接结束导航";
+                if (UserPrefs.get(this).voiceCancelDirect) {
+                    performCancelNavigation();
+                    return "cancel_navigation → 语音直接结束导航";
+                }
+                onCancelRequested();
+                return "cancel_navigation → 语音取消需二次确认";
             case "reject":
                 return applyLocalReject(p, rawText);
             default:
@@ -2288,6 +2330,7 @@ public class MainActivity extends AppCompatActivity {
             userSyncAckPlaces = ack.optInt("places", -1);
             Log.i(TAG, "电脑端已保存用户档案 places=" + userSyncAckPlaces);
         });
+        ws.setOnUserStats(stats -> handleUserStats(stats));
 
         ws.setOnSceneMeta(frame -> {
             applySceneMeta(frame, true);
@@ -2699,9 +2742,24 @@ public class MainActivity extends AppCompatActivity {
         int memCount = memoryStore == null ? 0 : memoryStore.getPlaces().size();
         if (memCount > 0) {
             sb.append("已为你记住").append(memCount).append("个常去地点，说去老地方即可一键出发。");
+            if (prefs.smartSuggest) {
+                MemoryStore.Place sug = memoryStore.suggestForHour(
+                        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), 1);
+                if (sug != null && sug.name != null && !sug.name.isEmpty()) {
+                    sb.append("这个时间你常去").append(sug.name).append("，说去")
+                            .append(sug.name).append("就能出发。");
+                }
+            }
             if (prefs.verbosity == UserPrefs.VERBOSITY_DETAILED) {
                 sb.append("最常去的是").append(memoryStore.top().name).append("。");
             }
+        }
+        if (prefs.verbosity == UserPrefs.VERBOSITY_DETAILED && prefs.gaitStats != null
+                && prefs.gaitStats.optInt("sessions", 0) > 0) {
+            double step = prefs.gaitStats.optDouble("meanStepLenM", 0);
+            sb.append("已记录").append(prefs.gaitStats.optInt("sessions", 0)).append("次出行");
+            if (step > 0) sb.append(String.format(Locale.US, "，平均步长%.2f米", step));
+            sb.append("。");
         }
         sb.append(connected ? "导航服务已连接。" : "导航服务正在连接中。");
         sb.append(isOutdoor ? "室外模式。" : "室内模式。");
@@ -2860,6 +2918,102 @@ public class MainActivity extends AppCompatActivity {
         syncUserToPc();
     }
 
+    /** 电脑端步态统计摘要（user_stats）：存进当前账号偏好，显示在「我的」页供个性化参考 */
+    private void handleUserStats(JSONObject stats) {
+        if (stats == null) return;
+        UserSession.User u = UserSession.current(this);
+        if (!u.isReal()) return;
+        String uid = stats.optString("userId", "");
+        if (!uid.isEmpty() && !uid.equals(u.userId)) return;
+        JSONObject gait = stats.optJSONObject("gait");
+        if (gait == null) return;
+        UserPrefs p = UserPrefs.forUser(this, u.userId);
+        p.gaitStats = gait;
+        p.save();
+        refreshMePage();
+        Log.i(TAG, "收到电脑端步态统计: sessions=" + gait.optInt("sessions", 0));
+    }
+
+    // ---------- 个人别称：学习与匹配（每个账号独立保存，不训练进模型） ----------
+
+    /** 解析“把讲台记作开会的地方 / 把这里记为B / 把X叫做Y”，学习成功返回 true */
+    private boolean tryHandleAliasCommand(String text) {
+        if (text == null) return false;
+        String t = text.trim().replace("。", "").replace("！", "").replace("!", "");
+        String marker = null;
+        for (String m : new String[]{"记作", "记为", "叫做", "叫成"}) {
+            if (t.contains(m)) {
+                marker = m;
+                break;
+            }
+        }
+        if (marker == null) return false;
+        int idx = t.indexOf(marker);
+        String left = t.substring(0, idx).trim();
+        String alias = t.substring(idx + marker.length()).trim();
+        left = left.replaceFirst("^(请|帮我|以后|今后|把|将|你给我)+", "").trim();
+        if (alias.isEmpty() || alias.length() > 12) {
+            reply("别称太长或为空，请控制在 12 个字以内");
+            return true;
+        }
+        String targetName = null;
+        if (left.equals("这里") || left.equals("这儿") || left.equals("当前地点") || left.equals("当前位置")) {
+            if (hasNav && goalName != null && !goalName.isEmpty()) {
+                targetName = goalName;
+            } else if (candidateIndex >= 0 && candidateIndex < pois.size()) {
+                targetName = pois.get(candidateIndex).name;
+            }
+        } else {
+            int i = findPoiIndex(left);
+            if (i >= 0) targetName = pois.get(i).name;
+        }
+        if (targetName == null) {
+            reply("没听清要记哪个地点。可以说，把讲台记作" + alias + "，或者先选好目的地再说记住这里。");
+            return true;
+        }
+        UserPrefs prefs = UserPrefs.get(this);
+        prefs.setAlias(alias, targetName);
+        prefs.save();
+        syncUserToPc();
+        refreshMePage();
+        reply("好的，" + alias + "就是" + targetName + "，以后说去" + alias + "就行");
+        return true;
+    }
+
+    /** “去/到/带我去 + 个人别称”直接解析为真实地点名；不是别称请求返回 null */
+    private String matchAliasDestination(String text) {
+        if (text == null) return null;
+        String s = text.trim().replace("。", "").replace("！", "")
+                .replace("!", "").replace("？", "").replace("?", "");
+        String key = s;
+        for (String pf : new String[]{"我想去", "我要去", "带我去", "请带我去", "导航到", "导航去", "请去", "去", "到"}) {
+            if (s.startsWith(pf)) {
+                key = s.substring(pf.length()).trim();
+                break;
+            }
+        }
+        if (key.isEmpty() || key.equals(s)) return null;
+        String real = UserPrefs.get(this).resolveAlias(key);
+        return real == null || real.isEmpty() ? null : real;
+    }
+
+    private String buildGaitSummaryLine() {
+        UserPrefs p = UserPrefs.get(this);
+        JSONObject g = p.gaitStats;
+        if (g == null || g.optInt("sessions", 0) <= 0) {
+            return "步态档案：连接电脑端并完成导航后自动生成";
+        }
+        StringBuilder sb = new StringBuilder("步态档案：已记录")
+                .append(g.optInt("sessions", 0)).append("次出行");
+        double step = g.optDouble("meanStepLenM", 0);
+        if (step > 0) sb.append(String.format(Locale.US, " · 平均步长%.2f米", step));
+        double cadence = g.optDouble("meanCadenceSpm", 0);
+        if (cadence > 0) sb.append(String.format(Locale.US, " · 步频%.0f", cadence));
+        double speed = g.optDouble("avgSpeedMps", 0);
+        if (speed > 0) sb.append(String.format(Locale.US, " · 步速%.2f米每秒", speed));
+        return sb.toString();
+    }
+
     private void refreshMePage() {
         if (tvMeName == null) return;
         UserSession.User user = UserSession.current(this);
@@ -2868,7 +3022,17 @@ public class MainActivity extends AppCompatActivity {
         tvMeType.setText(user.isReal()
                 ? (user.typeLabel() + "登录 · " + user.userId)
                 : "未登录 · 游客模式");
-        tvMePlaces.setText("常去地点：" + count + " 个");
+        UserPrefs prefs = UserPrefs.get(this);
+        StringBuilder placesText = new StringBuilder("常去地点：").append(count).append(" 个");
+        if (prefs.smartSuggest && memoryStore != null) {
+            MemoryStore.Place sug = memoryStore.suggestForHour(
+                    java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), 1);
+            if (sug != null && sug.name != null && !sug.name.isEmpty()) {
+                placesText.append(" · 这个时间常去：").append(sug.name);
+            }
+        }
+        tvMePlaces.setText(placesText.toString());
+        if (tvMeGait != null) tvMeGait.setText(buildGaitSummaryLine());
         btnMeAccount.setText(user.isReal() ? "切换账号 / 退出登录" : "登录并保存个人数据");
     }
 
@@ -2880,6 +3044,7 @@ public class MainActivity extends AppCompatActivity {
                 .append("（").append(user.typeLabel()).append("）\n");
         msg.append("常去地点：").append(count).append(" 个，按账号独立保存\n");
         msg.append("播报语速、详略与默认场景也按账号独立保存\n");
+        msg.append(buildGaitSummaryLine()).append("\n");
         msg.append("数据本机为主，连接电脑端时自动同步备份到电脑端。\n");
         if (!user.isReal()) {
             msg.append("电脑端备份：游客模式不同步");
@@ -3087,9 +3252,9 @@ public class MainActivity extends AppCompatActivity {
     private void showLegalDialog(boolean privacy) {
         String title = privacy ? "隐私政策" : "用户协议";
         String body = privacy
-                ? "1. 本软件为离线助盲导航工具，你的账号名、昵称、常去地点与个性化偏好以本机保存为主；连接电脑端中控（PathGuard 中转服务）时会通过局域网同步一份到电脑端，用于备份与换机恢复，不上传互联网，不向第三方共享。\n\n"
+                ? "1. 本软件为离线助盲导航工具，你的账号名、昵称、常去地点、个人别称与个性化偏好（含步态统计摘要）以本机保存为主；连接电脑端中控（PathGuard 中转服务）时会通过局域网同步一份到电脑端，用于备份与换机恢复与个性化步态趋势，不上传互联网，不向第三方共享。\n\n"
                   + "2. 密码仅以加盐哈希保存在本机，不会同步到电脑端；请自行保管账号与密码，卸载应用后本机数据无法恢复，建议定期导出备份。\n\n"
-                  + "3. 你可以在「我的」页随时导出、清空个人数据或注销账号；注销将删除本机账号、相关数据以及电脑端保存的该账号档案。\n\n"
+                  + "3. 你可以在「我的」页随时导出、清空个人数据或注销账号；注销将删除本机账号、相关数据以及电脑端保存的该账号档案与步态记录。\n\n"
                   + "4. 导航辅助不能替代专业导盲设备，请留意周围环境安全。"
                 : "1. 本软件提供室内外导航与语音辅助功能，仅作为出行辅助，不替代专业导盲器具。\n\n"
                   + "2. 不同使用者可使用各自账号，常去地点、播报语速与偏好按账号独立保存。\n\n"

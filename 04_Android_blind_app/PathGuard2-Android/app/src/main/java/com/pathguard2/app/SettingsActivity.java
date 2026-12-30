@@ -14,8 +14,8 @@ import androidx.appcompat.app.AppCompatActivity;
  */
 public class SettingsActivity extends AppCompatActivity {
     private UserPrefs prefs;
-    private TextView[] rateBtns, verbBtns, sceneBtns;
-    private Switch swWelcome, swAutoRemember;
+    private TextView[] rateBtns, verbBtns, sceneBtns, hapticBtns;
+    private Switch swWelcome, swAutoRemember, swSmartSuggest, swVoiceCancelDirect;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,8 +37,15 @@ public class SettingsActivity extends AppCompatActivity {
                 findViewById(R.id.btn_scene_indoor),
                 findViewById(R.id.btn_scene_outdoor)
         };
+        hapticBtns = new TextView[]{
+                findViewById(R.id.btn_haptic_soft),
+                findViewById(R.id.btn_haptic_standard),
+                findViewById(R.id.btn_haptic_strong)
+        };
         swWelcome = findViewById(R.id.sw_welcome);
         swAutoRemember = findViewById(R.id.sw_auto_remember);
+        swSmartSuggest = findViewById(R.id.sw_smart_suggest);
+        swVoiceCancelDirect = findViewById(R.id.sw_voice_cancel_direct);
 
         rateBtns[0].setOnClickListener(v -> setRate(0.8f));
         rateBtns[1].setOnClickListener(v -> setRate(1.0f));
@@ -51,12 +58,24 @@ public class SettingsActivity extends AppCompatActivity {
         sceneBtns[0].setOnClickListener(v -> setDefaultOutdoor(false));
         sceneBtns[1].setOnClickListener(v -> setDefaultOutdoor(true));
 
+        hapticBtns[0].setOnClickListener(v -> setHaptic(UserPrefs.HAPTIC_SOFT));
+        hapticBtns[1].setOnClickListener(v -> setHaptic(UserPrefs.HAPTIC_STANDARD));
+        hapticBtns[2].setOnClickListener(v -> setHaptic(UserPrefs.HAPTIC_STRONG));
+
         swWelcome.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.welcomeEnabled = isChecked;
             prefs.save();
         });
         swAutoRemember.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.autoRemember = isChecked;
+            prefs.save();
+        });
+        swSmartSuggest.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.smartSuggest = isChecked;
+            prefs.save();
+        });
+        swVoiceCancelDirect.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.voiceCancelDirect = isChecked;
             prefs.save();
         });
 
@@ -85,12 +104,23 @@ public class SettingsActivity extends AppCompatActivity {
         toast(outdoor ? "下次启动默认进入室外高德模式" : "下次启动默认进入室内导航模式");
     }
 
+    private void setHaptic(int level) {
+        prefs.hapticLevel = level;
+        prefs.save();
+        render();
+        toast(level == UserPrefs.HAPTIC_SOFT ? "震动已调为轻柔"
+                : (level == UserPrefs.HAPTIC_STRONG ? "震动已调为强力" : "震动已调为标准"));
+    }
+
     private void render() {
         highlight(rateBtns, prefs.ttsRate <= 0.85f ? 0 : (prefs.ttsRate >= 1.15f ? 2 : 1));
         highlight(verbBtns, prefs.verbosity);
         highlight(sceneBtns, prefs.defaultOutdoor ? 1 : 0);
+        highlight(hapticBtns, prefs.hapticLevel);
         swWelcome.setChecked(prefs.welcomeEnabled);
         swAutoRemember.setChecked(prefs.autoRemember);
+        swSmartSuggest.setChecked(prefs.smartSuggest);
+        swVoiceCancelDirect.setChecked(prefs.voiceCancelDirect);
     }
 
     private void highlight(TextView[] group, int selected) {

@@ -117,6 +117,15 @@
                 android:textSize="13sp" />
 
             <TextView
+                android:id="@+id/tv_me_gait"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="步态档案：连接电脑端并完成导航后自动生成"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -144,7 +153,7 @@
                 android:gravity="center_vertical"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
-                android:text="个性化设置   语速 · 播报详略 · 默认场景 ›"
+                android:text="个性化设置   语速 · 详略 · 震动 · 推荐 ›"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 
