@@ -63,15 +63,23 @@ void checkPlannerEdges() {
     const auto reverse = plan(cell(6, 3), cell(0, 3), true);
     assert(reverse.success && reverse.initial_guidance.vibration_mode == VibrationMode::None);
     assert(reverse.initial_guidance.tts_text != straight.initial_guidance.tts_text);
+    assert(cfg.temporal_obs_ttl_ms >= 4000 && cfg.temporal_obs_ttl_ms <= 6000);
     map->upsertTemporalObstacle(cell(3, 2).x_m, cell(3, 2).y_m, 1);
     assert(!map->isSegmentCollisionFree(cell(2, 2), cell(3, 3)));
     assert(map->isSegmentCollisionFree(cell(2, 2), cell(3, 3), false));
-    const auto adjacent = cell(4, 2);
-    map->upsertTemporalObstacle(adjacent.x_m, adjacent.y_m, 10);
-    assert(!map->isTraversable(adjacent.x_m, adjacent.y_m));
-    map->decayTemporalObstacles(2 + cfg.temporal_obs_ttl_ms);
+    // Nearby radar jitter (< 0.40 m, here 0.25 m) merges into the same cluster instead of spawning fragments.
+    const auto jitter = cell(4, 2);
+    map->upsertTemporalObstacle(jitter.x_m, jitter.y_m, 2);
+    assert(map->activeTemporalObstacles().size() == 1);
+    // Distinct obstacle (>= 0.40 m away, here 0.50 m) remains separate and decays independently.
+    const auto distinct = cell(5, 2);
+    map->upsertTemporalObstacle(distinct.x_m, distinct.y_m, 10);
+    assert(map->activeTemporalObstacles().size() == 2);
+    assert(!map->isTraversable(distinct.x_m, distinct.y_m));
+    map->decayTemporalObstacles(3 + cfg.temporal_obs_ttl_ms);
+    assert(map->activeTemporalObstacles().size() == 1);
     assert(map->isTraversable(cell(3, 2).x_m, cell(3, 2).y_m));
-    assert(!map->isTraversable(adjacent.x_m, adjacent.y_m));
+    assert(!map->isTraversable(distinct.x_m, distinct.y_m));
 
     const std::vector<Point2M> u_turn{{0, 0}, {0, 2}, {0.5, 2}, {0.5, 0}};
     const auto g = planner->computeGuidance({}, u_turn, 9.99);
@@ -169,6 +177,94 @@ void checkWaistMountAndDeepLearningGait(const pathguard::IGridMapEngine& map) {
     assert(!r5.detected_dynamic_obstacle.has_value());
 
     std::cout << "[PASS] Waist-mount radar, InvalidPitchOutOfRange, and DL gait-driven PDR verified.\n";
+}
+
+void checkRealHardwareStabilityRegressions(const pathguard::IGridMapEngine& map) {
+    using namespace pathguard;
+
+    // 1. Placeholder calibrate(0.0) before first IMU packet + off-zero boot yaw (-125 deg) -> ZERO heading jump
+    AlgorithmConfig cfg{};
+    cfg.radar_mount_mode = RadarMountMode::IndependentUnaligned;
+    auto loc = CreateLocalizationEngine(cfg);
+    loc->resetAndCalibrate(2.50, 1.50, DegToRad(45.0), 0.0);
+
+    ImuSample jy{};
+    jy.source = ImuSource::CaneExternalImu;
+    jy.timestamp_ms = 1000;
+    jy.az_g = 1.0;
+    jy.yaw_deg = -125.0;
+    auto r = loc->update(jy, RadarSample{1000, 999, 0}, map);
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - DegToRad(45.0)))) < 0.2);
+
+    // 2. Wild noisy radar echoes while turning in IndependentUnaligned mode MUST NOT teleport position!
+    const uint16_t noisy_dists[] = {80, 310, 120, 999, 65, 240, 150, 999};
+    for (int i = 1; i <= 40; ++i) {
+        jy.timestamp_ms = 1000 + static_cast<uint64_t>(i * 20);
+        jy.yaw_deg = -125.0 + 1.5 * i;  // Smooth +60 deg CCW left turn
+        jy.gz_deg_s = 75.0;
+        const uint16_t d = noisy_dists[i % 8];
+        RadarSample rad{jy.timestamp_ms, d, static_cast<uint8_t>(d < 900 ? 1 : 0), 15.0};
+        r = loc->update(jy, rad, map);
+        assert(std::hypot(r.pose.x_m - 2.50, r.pose.y_m - 1.50) < 1e-6);
+    }
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - DegToRad(105.0)))) < 2.0);
+
+    // 3. Android CW azimuth sign normalization in update(): left turn (130 -> 40 CW) MUST turn map heading +90 CCW!
+    auto al = CreateLocalizationEngine(cfg);
+    al->resetAndCalibrate(2.50, 1.50, DegToRad(45.0), 130.0);
+    ImuSample ph{};
+    ph.source = ImuSource::AndroidPhoneImu;
+    ph.timestamp_ms = 1798100000000ULL;
+    ph.az_g = 1.0;
+    ph.yaw_deg = 130.0;
+    r = al->update(ph, RadarSample{ph.timestamp_ms, 999, 0}, map);
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - DegToRad(45.0)))) < 0.2);
+    for (int i = 1; i <= 30; ++i) {
+        ph.timestamp_ms += 20;
+        ph.yaw_deg = 130.0 - 3.0 * i;  // Android CW decreases 90 deg = physical LEFT turn
+        r = al->update(ph, RadarSample{ph.timestamp_ms, 999, 0}, map);
+    }
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - DegToRad(135.0)))) < 1.5);
+
+    // 4. Bumpless source switch (Hi3861 boot_ms <-> Android epoch_ms) & all-zero frame immunity
+    const double yaw_before_switch = r.pose.walk_yaw_rad;
+    ImuSample zero_pkt{};
+    zero_pkt.source = ImuSource::CaneExternalImu;
+    zero_pkt.ax_g = 0.0;
+    zero_pkt.ay_g = 0.0;
+    zero_pkt.az_g = 0.0;  // Real has_imu=0 JSON packet has ax=ay=az=0
+    zero_pkt.timestamp_ms = 5000;
+    for (int i = 0; i < 5; ++i) {
+        zero_pkt.timestamp_ms += 20;
+        r = al->update(zero_pkt, RadarSample{zero_pkt.timestamp_ms, 999, 0}, map);
+        assert(r.pose.step_count == 0);
+        assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - yaw_before_switch))) < 1e-6);
+    }
+    jy.timestamp_ms = 5200;  // Much smaller than Android 1.798e12 epoch!
+    jy.yaw_deg = -40.0;
+    jy.gz_deg_s = 0.0;
+    r = al->update(jy, RadarSample{jy.timestamp_ms, 999, 0}, map);
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - yaw_before_switch))) < 1.0);
+
+    // Verify step detection STILL works after switching back from Unix epoch to Hi3861 boot_ms!
+    for (int i = 1; i <= 45; ++i) {
+        jy.timestamp_ms += 20;
+        const double phase = (i % 25) / 25.0 * 2.0 * kPi;
+        jy.az_g = 1.0 + 0.28 * std::sin(phase);
+        r = al->update(jy, RadarSample{jy.timestamp_ms, 999, 0}, map);
+    }
+    assert(r.pose.step_count >= 1);
+
+    // 5. Polluted non-zero calibration raw yaw (e.g. Android +140 deg passed before Hi3861 -30 deg frame) -> ZERO jump
+    loc->resetAndCalibrate(2.50, 1.50, DegToRad(45.0), 140.0);
+    jy.timestamp_ms = 6000;
+    jy.az_g = 1.0;
+    jy.yaw_deg = -30.0;
+    jy.gz_deg_s = 0.0;
+    r = loc->update(jy, RadarSample{6000, 999, 0}, map);
+    assert(std::abs(RadToDeg(WrapToPi(r.pose.walk_yaw_rad - DegToRad(45.0)))) < 0.2);
+
+    std::cout << "[PASS] Real-hardware regressions (auto-align, Android CW sign, unaligned radar immunity, bumpless switch) verified.\n";
 }
 
 }  // namespace
@@ -279,6 +375,7 @@ int main(int argc, char** argv) {
 
     checkPlannerEdges();
     checkWaistMountAndDeepLearningGait(*map);
+    checkRealHardwareStabilityRegressions(*map);
 
     // 6. Exercise the full span of the optional room map, even if its center is unknown.
     if (argc >= 3) {
@@ -300,6 +397,107 @@ int main(int argc, char** argv) {
         checkAllSegmentsSafe(rr, *real_map);
         std::cout << "[PASS] Room map A*: waypoints=" << rr.pruned_waypoints.size()
                   << " len=" << rr.total_length_m << "m time=" << rr.compute_time_ms << "ms\n";
+
+        // Standalone single-IMU indoor room walk test on real room_aligned.yaml:
+        // Start at (0.06, 0.53, 45 deg), resist a one-sided hand bump (0 ghost steps),
+        // walk 5 steps along +45 deg (~2.8m), turn right 90 deg to -45 deg with noisy radar (0 jump),
+        // walk 3 steps along -45 deg (~1.7m) -> verify realistic stride scale & accurate direction!
+        AlgorithmConfig room_cfg{};
+        room_cfg.radar_mount_mode = RadarMountMode::IndependentUnaligned;
+        auto room_loc = CreateLocalizationEngine(room_cfg);
+        room_loc->resetAndCalibrate(0.06, 0.53, DegToRad(45.0), 0.0);
+
+        ImuSample sim{};
+        sim.source = ImuSource::CaneExternalImu;
+        sim.yaw_deg = -73.0;  // Off-zero boot yaw -> must auto-align to +45 deg
+        sim.az_g = 1.0;
+        uint64_t ts = 1000;
+        sim.timestamp_ms = ts;
+        auto out_r = room_loc->update(sim, RadarSample{ts, 999, 0}, *real_map);
+        assert(std::abs(RadToDeg(WrapToPi(out_r.pose.walk_yaw_rad - DegToRad(45.0)))) < 0.5);
+
+        // One-sided hand tap (+0.24g pulse, no negative valley) -> 0 ghost steps
+        for (int i = 0; i < 20; ++i) {
+            ts += 20;
+            sim.timestamp_ms = ts;
+            sim.az_g = (i >= 4 && i <= 7) ? 1.24 : 1.0;
+            out_r = room_loc->update(sim, RadarSample{ts, 120, 1, 18.0}, *real_map);
+        }
+        assert(out_r.pose.step_count == 0);
+
+        // Walk 5 steps straight along +45 deg (28 frames/step = 560ms cadence, gentle waist +0.18/-0.04g wave)
+        // WITH a temporary radar obstacle inserted right at 1.2m ahead on the path -> MUST NOT freeze after step 2!
+        real_map->upsertTemporalObstacle(
+            0.06 + 1.20 * std::cos(DegToRad(45.0)),
+            0.53 + 1.20 * std::sin(DegToRad(45.0)),
+            ts);
+        for (int step = 0; step < 5; ++step) {
+            for (int f = 0; f < 28; ++f) {
+                ts += 20;
+                sim.timestamp_ms = ts;
+                sim.az_g = 1.0 + 0.20 * std::sin(2.0 * kPi * (f + 14) / 28.0);  // valley then peak
+                out_r = room_loc->update(sim, RadarSample{ts, 180, 1, -12.0}, *real_map);
+            }
+        }
+        real_map->clearTemporalObstacles();
+        assert(out_r.pose.step_count == 5);
+        const double dist_leg1 = std::hypot(out_r.pose.x_m - 0.06, out_r.pose.y_m - 0.53);
+        const double dir_leg1_deg = RadToDeg(std::atan2(out_r.pose.y_m - 0.53, out_r.pose.x_m - 0.06));
+        assert(dist_leg1 > 2.0 && dist_leg1 < 3.6);       // Must pass right through temporary radar obstacle!
+        assert(std::abs(dir_leg1_deg - 45.0) < 6.0);      // Accurate direction!
+
+        // Oblique wall-graze test: start at (0.06, 0.53) facing +35 deg (grazes desk inflation at 0.50m)
+        // -> tangential wall-sliding MUST keep advancing cleanly instead of freezing in place!
+        auto slide_loc = CreateLocalizationEngine(room_cfg);
+        slide_loc->resetAndCalibrate(0.06, 0.53, DegToRad(35.0), 0.0);
+        ImuSample s_imu{};
+        s_imu.source = ImuSource::CaneExternalImu;
+        s_imu.yaw_deg = 0.0;
+        s_imu.az_g = 1.0;
+        uint64_t sts = 1000;
+        for (int step = 0; step < 5; ++step) {
+            for (int f = 0; f < 28; ++f) {
+                sts += 20;
+                s_imu.timestamp_ms = sts;
+                s_imu.az_g = 1.0 + 0.16 * std::sin(2.0 * kPi * (f + 14) / 28.0);
+                slide_loc->update(s_imu, RadarSample{sts, 999, 0}, *real_map);
+            }
+        }
+        const auto sp = slide_loc->currentPose();
+        assert(sp.step_count == 5);
+        assert(std::hypot(sp.x_m - 0.06, sp.y_m - 0.53) > 1.8);
+
+        // Smooth 90 deg right turn in place (-90 deg CCW -> -45 deg) with noisy radar -> ZERO position jump
+        const double x_turn = out_r.pose.x_m, y_turn = out_r.pose.y_m;
+        for (int i = 1; i <= 30; ++i) {
+            ts += 20;
+            sim.timestamp_ms = ts;
+            sim.az_g = 1.0;
+            sim.yaw_deg = -73.0 - 3.0 * i;
+            sim.gz_deg_s = -150.0;
+            const uint16_t d = static_cast<uint16_t>((i % 2 == 0) ? 95 : 260);
+            out_r = room_loc->update(sim, RadarSample{ts, d, 1, 20.0}, *real_map);
+            assert(std::hypot(out_r.pose.x_m - x_turn, out_r.pose.y_m - y_turn) < 1e-6);
+        }
+        sim.gz_deg_s = 0.0;
+        assert(std::abs(RadToDeg(WrapToPi(out_r.pose.walk_yaw_rad - DegToRad(-45.0)))) < 4.0);
+
+        // Walk 3 steps along -45 deg
+        for (int step = 0; step < 3; ++step) {
+            for (int f = 0; f < 28; ++f) {
+                ts += 20;
+                sim.timestamp_ms = ts;
+                sim.az_g = 1.0 + 0.24 * std::sin(2.0 * kPi * (f + 14) / 28.0);
+                out_r = room_loc->update(sim, RadarSample{ts, 999, 0}, *real_map);
+            }
+        }
+        assert(out_r.pose.step_count == 8);
+        const double dist_leg2 = std::hypot(out_r.pose.x_m - x_turn, out_r.pose.y_m - y_turn);
+        const double dir_leg2_deg = RadToDeg(std::atan2(out_r.pose.y_m - y_turn, out_r.pose.x_m - x_turn));
+        assert(dist_leg2 > 1.3 && dist_leg2 < 2.2);
+        assert(std::abs(dir_leg2_deg - (-45.0)) < 6.0);
+        std::cout << "[PASS] Standalone single-IMU room walk: leg1=" << dist_leg1 << "m@" << dir_leg1_deg
+                  << "deg, leg2=" << dist_leg2 << "m@" << dir_leg2_deg << "deg (0 ghost steps, 0 jumps).\n";
     }
 
     std::cout << "[PathGuard] Member 1 core_algo_cpp tests ALL PASSED!\n";

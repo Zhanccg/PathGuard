@@ -67,25 +67,30 @@ public:
         if (std::isfinite(current_raw_yaw_deg)) {
             yaw_offset_rad_ = WrapToPi(init_map_yaw_rad - DegToRad(current_raw_yaw_deg));
             prev_raw_yaw_deg_ = current_raw_yaw_deg;
+            calibrated_raw_yaw_deg_ = current_raw_yaw_deg;
             align_yaw_on_next_imu_ = false;
         } else {
             yaw_offset_rad_ = 0.0;
             prev_raw_yaw_deg_ = 0.0;
+            calibrated_raw_yaw_deg_ = 0.0;
             align_yaw_on_next_imu_ = true;
         }
         has_prev_imu_ = false;
         prev_imu_ts_ms_ = 0;
+        prev_imu_source_ = ImuSource::CaneExternalImu;
 
         gyro_z_bias_deg_s_ = 0.0;
         stationary_ms_ = 0;
         zupt_sample_count_ = 0;
         gravity_mag_g_ = 1.0;
         has_prev_acc_ = false;
+        filtered_acc_stage1_ = 0.0;
         filtered_acc_ = 0.0;
         prev1_acc_ = 0.0;
         prev2_acc_ = 0.0;
         win_acc_max_ = 0.0;
         win_acc_min_ = 0.0;
+        gz_ema_deg_s_ = 0.0;
         last_step_ts_ms_ = 0;
         has_last_step_ = false;
         last_android_step_ts_ms_ = 0;
@@ -162,8 +167,8 @@ public:
                 last_step_ts_ms_ = imu.timestamp_ms;
                 has_last_step_ = true;
             }
-            processRadarAndMaybeUpdateParticles(imu, radar, map, stepped, out);
-            if (stepped || out.radar_validity == RadarValidity::ValidObstacle) {
+            const bool radar_updated = processRadarAndMaybeUpdateParticles(imu, radar, map, stepped, out);
+            if (stepped || radar_updated) {
                 extractPosteriorPose(map);
             }
         } else {
@@ -249,8 +254,8 @@ public:
                 last_step_ts_ms_ = step_ts;
                 has_last_step_ = true;
             }
-            processRadarAndMaybeUpdateParticles(imu, radar, map, stepped_forward, out);
-            if (stepped_forward || out.radar_validity == RadarValidity::ValidObstacle) {
+            const bool radar_updated = processRadarAndMaybeUpdateParticles(imu, radar, map, stepped_forward, out);
+            if (stepped_forward || radar_updated) {
                 extractPosteriorPose(map);
             }
         } else {
@@ -547,8 +552,9 @@ public:
                     has_last_android_step_ = true;
                 }
             }
-            processRadarAndMaybeUpdateParticles(active_imu_for_radar, radar, map, stepped_forward, out);
-            if (stepped_forward || out.radar_validity == RadarValidity::ValidObstacle) {
+            const bool radar_updated = processRadarAndMaybeUpdateParticles(
+                active_imu_for_radar, radar, map, stepped_forward, out);
+            if (stepped_forward || radar_updated) {
                 extractPosteriorPose(map);
             }
         } else {
@@ -635,6 +641,12 @@ private:
         }
     }
 
+    double normalizeRawYawDeg(const ImuSample& imu) const {
+        return (imu.source == ImuSource::AndroidPhoneImu && config_.android_yaw_clockwise)
+                   ? -imu.yaw_deg
+                   : imu.yaw_deg;
+    }
+
     /**
      * @brief Differential yaw tracking + ZUPT stationary gyro-Z bias estimation.
      * @return Bias-compensated yaw increment (rad) since the previous IMU frame.
@@ -647,6 +659,12 @@ private:
 
         const double acc_mag_g = std::sqrt(
             imu.ax_g * imu.ax_g + imu.ay_g * imu.ay_g + imu.az_g * imu.az_g);
+        // Ignore empty / placeholder all-zero IMU frames (e.g. radar-only packet with has_imu=0)
+        if (acc_mag_g < 0.20) {
+            out.filtered_accel_mag_g = 0.0;
+            return 0.0;
+        }
+
         // Symmetric DC-blocking gravity baseline (tau ~1.3s @ 50Hz): converges to true static |g|
         // (e.g. 0.95g ~ 1.05g) even if calibrated mid-stride, without ever locking onto a step peak.
         if (acc_mag_g >= 0.50 && acc_mag_g <= 2.00) {
@@ -657,51 +675,91 @@ private:
         }
         const double raw_dyn_g = acc_mag_g - gravity_mag_g_;
         if (!has_prev_acc_) {
+            filtered_acc_stage1_ = raw_dyn_g;
             filtered_acc_ = raw_dyn_g;
             prev1_acc_ = raw_dyn_g;
             prev2_acc_ = raw_dyn_g;
             win_acc_max_ = raw_dyn_g;
             win_acc_min_ = raw_dyn_g;
+            gz_ema_deg_s_ = std::abs(imu.gz_deg_s);
             has_prev_acc_ = true;
         } else {
-            constexpr double kAlpha = 0.30;
-            filtered_acc_ = kAlpha * raw_dyn_g + (1.0 - kAlpha) * filtered_acc_;
+            // 2-stage cascaded EMA (~4.3Hz cutoff @ 50Hz): preserves real gentle waist gait peaks (+0.06~0.20g)
+            // while crushing >12Hz hand tremor / cane tap double-peaks.
+            constexpr double kAlpha = 0.42;
+            filtered_acc_stage1_ = kAlpha * raw_dyn_g + (1.0 - kAlpha) * filtered_acc_stage1_;
+            filtered_acc_ = kAlpha * filtered_acc_stage1_ + (1.0 - kAlpha) * filtered_acc_;
+            gz_ema_deg_s_ = 0.15 * std::abs(imu.gz_deg_s) + 0.85 * gz_ema_deg_s_;
         }
         out.filtered_accel_mag_g = filtered_acc_;
+
+        const double eff_yaw_deg = normalizeRawYawDeg(imu);
+        const bool is_android_9axis = (imu.source == ImuSource::AndroidPhoneImu);
 
         double dyaw_rad = 0.0;
         if (!has_prev_imu_) {
             has_prev_imu_ = true;
             prev_imu_ts_ms_ = imu.timestamp_ms;
-            prev_raw_yaw_deg_ = imu.yaw_deg;
-            if (align_yaw_on_next_imu_) {
-                yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - DegToRad(imu.yaw_deg));
+            prev_raw_yaw_deg_ = eff_yaw_deg;
+            prev_imu_source_ = imu.source;
+
+            // Auto-align on first real IMU packet when:
+            //  1) explicit NaN deferred alignment was requested, OR
+            //  2) caller's calibration raw yaw differs by >10 deg from the first real frame
+            //     (covers uninitialized 0.0 at startup, un-negated Android CW calibration yaw,
+            //      or cross-sensor last_imu_yaw_deg_ pollution when both Hi3861 & Android are online).
+            const bool first_frame_mismatch =
+                std::abs(RadToDeg(WrapToPi(DegToRad(eff_yaw_deg - calibrated_raw_yaw_deg_)))) > 10.0;
+            const bool android_raw_cal =
+                is_android_9axis && config_.android_yaw_clockwise &&
+                (std::abs(RadToDeg(WrapToPi(DegToRad(imu.yaw_deg - calibrated_raw_yaw_deg_)))) <= 10.0);
+
+            if (align_yaw_on_next_imu_ || first_frame_mismatch || android_raw_cal) {
+                yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - DegToRad(eff_yaw_deg));
                 align_yaw_on_next_imu_ = false;
                 return 0.0;
             }
-            const double direct_yaw = WrapToPi(DegToRad(imu.yaw_deg) + yaw_offset_rad_);
+            const double direct_yaw = WrapToPi(DegToRad(eff_yaw_deg) + yaw_offset_rad_);
             dyaw_rad = WrapToPi(direct_yaw - pose_.sensor_yaw_rad);
             pose_.sensor_yaw_rad = direct_yaw;
             pose_.walk_yaw_rad = direct_yaw;
             return dyaw_rad;
         }
 
-        const uint64_t dt_ms = (imu.timestamp_ms > prev_imu_ts_ms_) ? (imu.timestamp_ms - prev_imu_ts_ms_) : 0;
+        // Bumpless re-anchor when IMU source switches (e.g. Hi3861 <-> Android) or clock domain jumps/reboots
+        if (imu.source != prev_imu_source_ ||
+            imu.timestamp_ms < prev_imu_ts_ms_ ||
+            (imu.timestamp_ms - prev_imu_ts_ms_) > 2000) {
+            prev_imu_source_ = imu.source;
+            prev_imu_ts_ms_ = imu.timestamp_ms;
+            prev_raw_yaw_deg_ = eff_yaw_deg;
+            yaw_offset_rad_ = WrapToPi(pose_.walk_yaw_rad - DegToRad(eff_yaw_deg));
+            has_prev_acc_ = false;
+            has_last_step_ = false;
+            stationary_ms_ = 0;
+            return 0.0;
+        }
+
+        const uint64_t dt_ms = imu.timestamp_ms - prev_imu_ts_ms_;
         const double dt_s = (dt_ms > 0 && dt_ms <= 500) ? (static_cast<double>(dt_ms) / 1000.0) : 0.0;
-        const double raw_dyaw_deg = RadToDeg(WrapToPi(DegToRad(imu.yaw_deg - prev_raw_yaw_deg_)));
+        const double raw_dyaw_deg = RadToDeg(WrapToPi(DegToRad(eff_yaw_deg - prev_raw_yaw_deg_)));
         prev_imu_ts_ms_ = imu.timestamp_ms;
-        prev_raw_yaw_deg_ = imu.yaw_deg;
+        prev_raw_yaw_deg_ = eff_yaw_deg;
+
+        // 9-axis Android TYPE_ROTATION_VECTOR is already bias-compensated by OS sensor fusion;
+        // do not apply 6-axis ZUPT gyro-bias subtraction to it.
+        const bool run_zupt = config_.enable_zupt_gyro_calibration && !is_android_9axis;
 
         const double inst_rate_deg_s = (dt_s > 1e-4) ? (raw_dyaw_deg / dt_s) : 0.0;
         const bool kinematically_still =
             (std::abs(raw_dyn_g) < 0.045) &&
-            (std::abs(imu.gz_deg_s) < 3.5) &&
-            (std::abs(inst_rate_deg_s) < 3.5);
+            (std::abs(imu.gz_deg_s) < 2.5) &&
+            (std::abs(inst_rate_deg_s) < 2.5);
         const bool is_stationary =
             (hint_activity == GaitActivity::Stop && std::abs(imu.gz_deg_s) < 5.0) ||
             (hint_activity == GaitActivity::Unknown && kinematically_still);
 
-        if (config_.enable_zupt_gyro_calibration && is_stationary && dt_s > 1e-4) {
+        if (run_zupt && is_stationary && dt_s > 1e-4) {
             stationary_ms_ += dt_ms;
             if (stationary_ms_ >= 200) {
                 // Exact recursive sample mean for initial samples, transitioning to smooth thermal EMA (0.05)
@@ -717,7 +775,7 @@ private:
             }
         } else {
             stationary_ms_ = 0;
-            if (config_.enable_zupt_gyro_calibration && dt_s > 1e-4) {
+            if (run_zupt && dt_s > 1e-4) {
                 dyaw_rad = DegToRad(raw_dyaw_deg - gyro_z_bias_deg_s_ * dt_s);
             } else {
                 dyaw_rad = DegToRad(raw_dyaw_deg);
@@ -743,6 +801,41 @@ private:
     }
 
     /**
+     * @brief Static-wall-only traversability check for localization particles & pose recovery.
+     * Temporary radar obstacles MUST block A* path planning, NEVER trap/freeze PDR localization!
+     */
+    bool isStaticallyTraversable(const IGridMapEngine& map, double x_m, double y_m) const {
+        if (map.isTraversable(x_m, y_m)) return true;
+        // Fast reject if no temporal obstacles exist: any non-traversable cell is strictly a static wall/inflation cell.
+        if (map.activeTemporalObstacles().empty()) return false;
+        const auto& px = map.rawStaticPixels();
+        const auto meta = map.metaInfo();
+        const GridIndex g = map.worldToGrid(x_m, y_m);
+        if (g.col < 0 || g.col >= meta.width_px || g.row < 0 || g.row >= meta.height_px || px.empty()) {
+            return false;
+        }
+        if (px[static_cast<size_t>(g.row) * meta.width_px + g.col] < 250) {
+            return false;
+        }
+        const double static_r = config_.inflation_core_radius_m;
+        const int rad = static_cast<int>(std::ceil(static_r / std::max(1e-3, meta.resolution_m)));
+        const double r2 = static_r * static_r;
+        for (int dr = -rad; dr <= rad; ++dr) {
+            const int r = g.row + dr;
+            if (r < 0 || r >= meta.height_px) continue;
+            for (int dc = -rad; dc <= rad; ++dc) {
+                const int c = g.col + dc;
+                if (c < 0 || c >= meta.width_px) continue;
+                const double d2 = (dc * dc + dr * dr) * meta.resolution_m * meta.resolution_m;
+                if (d2 <= r2 && px[static_cast<size_t>(r) * meta.width_px + c] < 250) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * @brief General map-derived local wall-tangent likelihood (zero hardcoded building angles!).
      * When walking straight near a continuous mapped wall, computes the exact local wall tangent
      * via a 1.2m baseline lateral ray pair and gently penalizes small IMU heading drift.
@@ -753,30 +846,31 @@ private:
         constexpr double kHalfBase = 0.60;  // 1.2m baseline -> 5cm grid resolves ~2.4 deg cleanly
         const Point2M p_back{p.x_m - kHalfBase * ux, p.y_m - kHalfBase * uy};
         const Point2M p_fwd{p.x_m + kHalfBase * ux, p.y_m + kHalfBase * uy};
-        if (!map.isTraversable(p_back.x_m, p_back.y_m) || !map.isTraversable(p_fwd.x_m, p_fwd.y_m)) {
+        if (!isStaticallyTraversable(map, p_back.x_m, p_back.y_m) ||
+            !isStaticallyTraversable(map, p_fwd.x_m, p_fwd.y_m)) {
             return 1.0;
         }
 
         double best_err_rad = 1e9;
-        bool found_smooth_wall = false;
+        int smooth_wall_sides = 0;
         for (double side_sign : {1.0, -1.0}) {
             const double lat_ang = WrapToPi(p.yaw_rad + side_sign * (kPi * 0.5));
             const double d_b = map.raycastStaticWallDist(p_back, lat_ang, 2.6);
             const double d_f = map.raycastStaticWallDist(p_fwd, lat_ang, 2.6);
-            // Smooth continuous wall segment: both hit within 2.3m and slope < ~16 deg
-            if (d_b < 2.30 && d_f < 2.30 && std::abs(d_b - d_f) < 0.35) {
+            // Smooth continuous wall segment: both hit within 2.3m and slope < ~10.4 deg
+            if (d_b < 2.30 && d_f < 2.30 && std::abs(d_b - d_f) < 0.22) {
                 const double slope_err = std::abs(std::atan2(d_b - d_f, 2.0 * kHalfBase));
                 if (slope_err < best_err_rad) {
                     best_err_rad = slope_err;
-                    found_smooth_wall = true;
                 }
+                ++smooth_wall_sides;
             }
         }
-        if (!found_smooth_wall) return 1.0;
-        // Gentle mixture prior (0.25 floor) suppresses IMU yaw drift without blocking intentional diagonal paths
+        if (smooth_wall_sides == 0) return 1.0;
+        // True two-sided corridor uses stronger alignment prior; single side wall in an open room uses softer floor
         constexpr double kSigmaRad = 0.055;  // ~3.1 deg
         const double p_align = std::exp(-0.5 * (best_err_rad / kSigmaRad) * (best_err_rad / kSigmaRad));
-        return 0.75 * p_align + 0.25;
+        return (smooth_wall_sides >= 2) ? (0.75 * p_align + 0.25) : (0.45 * p_align + 0.55);
     }
 
     void applyParticleStep(double est_step_len_m,
@@ -809,10 +903,17 @@ private:
         const double bias_jit_std = std::max(0.0020, lw_h * std::sqrt(std::max(0.0, var_bias)));
         const double scale_jit_std = std::max(0.0035, lw_h * std::sqrt(std::max(0.0, var_scale)));
 
+        const bool unaligned_open_mode =
+            (config_.radar_mount_mode == RadarMountMode::IndependentUnaligned) ||
+            (prev_imu_source_ == ImuSource::AndroidPhoneImu);
+
         const double conf_scale = 1.25 - 0.40 * std::clamp(step_conf, 0.4, 1.0);
-        std::normal_distribution<double> n_len(0.0, 0.032 * conf_scale);
-        std::normal_distribution<double> n_yaw(0.0, 0.028 * conf_scale);
-        std::normal_distribution<double> n_bias_rw(0.0, bias_jit_std);
+        const double len_sigma = unaligned_open_mode ? 0.022 : (0.032 * conf_scale);
+        const double yaw_sigma = unaligned_open_mode ? 0.014 : (0.028 * conf_scale);
+        const double max_bias_step = unaligned_open_mode ? 0.010 : 0.055;
+        std::normal_distribution<double> n_len(0.0, len_sigma);
+        std::normal_distribution<double> n_yaw(0.0, yaw_sigma);
+        std::normal_distribution<double> n_bias_rw(0.0, unaligned_open_mode ? std::min(0.0020, bias_jit_std) : bias_jit_std);
         std::normal_distribution<double> n_scale_rw(0.0, scale_jit_std);
 
         const bool walking_straight = (recent_turn_abs_rad_ < DegToRad(10.0));
@@ -831,10 +932,11 @@ private:
             auto step_one = [&](Particle& p, double sgn) {
                 p.yaw_bias_rad_per_step = std::clamp(
                     kLwA * p.yaw_bias_rad_per_step + (1.0 - kLwA) * mean_bias + sgn * db,
-                    -0.055, 0.055);
+                    -max_bias_step, max_bias_step);
                 p.stride_scale = std::clamp(
                     kLwA * p.stride_scale + (1.0 - kLwA) * mean_scale + sgn * ds,
-                    0.78, 1.25);
+                    unaligned_open_mode ? 0.88 : 0.78,
+                    unaligned_open_mode ? 1.12 : 1.25);
                 p.yaw_rad = WrapToPi(p.yaw_rad + p.yaw_bias_rad_per_step + sgn * dy);
                 const double L = std::clamp(est_step_len_m * p.stride_scale + sgn * dl, 0.15, 1.05);
 
@@ -844,13 +946,15 @@ private:
                     p.y_m + L * std::sin(p.yaw_rad)
                 };
 
-                if (map.isTraversable(to.x_m, to.y_m) &&
+                if (isStaticallyTraversable(map, to.x_m, to.y_m) &&
                     map.isSegmentCollisionFree(from, to, /*check_temporal_obs=*/false)) {
                     p.x_m = to.x_m;
                     p.y_m = to.y_m;
                     p.alive = true;
                     const GridIndex g = map.worldToGrid(to.x_m, to.y_m);
-                    const double pen = map.traversalPenaltyCost(g.col, g.row);
+                    const double raw_pen = map.traversalPenaltyCost(g.col, g.row);
+                    // Never let temporary radar obstacles (penalty >= 1e8) push localization particles sideways.
+                    const double pen = (raw_pen >= 1e8) ? 0.0 : raw_pen;
                     // Smooth corridor clearance prior without blocking narrow doorways
                     p.weight *= std::exp(-0.22 * std::min(pen, 4.5));
                     if (config_.enable_corridor_heading_aid && walking_straight) {
@@ -894,7 +998,7 @@ private:
         maybeSystematicResample(map, /*force_replace_dead=*/(alive_count < static_cast<int>(n * 0.85)));
     }
 
-    void processRadarAndMaybeUpdateParticles(const ImuSample& imu,
+    bool processRadarAndMaybeUpdateParticles(const ImuSample& imu,
                                              const RadarSample& radar,
                                              const IGridMapEngine& map,
                                              bool just_stepped,
@@ -907,14 +1011,21 @@ private:
         out.radar_horiz_dist_m = horiz_m;
 
         // 2. Motion-gated radar wall-distance likelihood update:
-        //    NEVER repeatedly re-weight & resample on correlated static frames while standing still!
+        //    ONLY apply when the radar pointing axis is rigidly aligned with the IMU heading
+        //    (NEVER when IndependentUnaligned, AndroidPhoneImu, or off-axis wide-FOV azimuth > 10 deg,
+        //    which otherwise collapses & teleports the particle cloud on desks/chairs/corners!).
+        const bool radar_aligned_to_heading =
+            (config_.radar_mount_mode != RadarMountMode::IndependentUnaligned) &&
+            (imu.source != ImuSource::AndroidPhoneImu) &&
+            (std::abs(radar.azimuth_deg) <= 10.0);
         const bool motion_or_turn = !has_radar_update_ || just_stepped || (accum_radar_dyaw_rad_ >= DegToRad(8.0));
 
+        bool updated = false;
         if (config_.enable_radar_localization_aid &&
+            radar_aligned_to_heading &&
             !particles_.empty() &&
             motion_or_turn &&
             (validity == RadarValidity::ValidObstacle || validity == RadarValidity::ValidClear)) {
-            bool updated = false;
             if (validity == RadarValidity::ValidObstacle && horiz_m >= 0.20 && horiz_m <= 5.50) {
                 constexpr double kSigmaM = 0.13;
                 constexpr double kInv2Sig2 = 0.5 / (kSigmaM * kSigmaM);
@@ -962,16 +1073,18 @@ private:
 
         // 3. Dynamic obstacle projection using updated posterior pose
         if (validity == RadarValidity::ValidObstacle) {
+            const double obs_yaw = WrapToPi(pose_.sensor_yaw_rad - DegToRad(radar.azimuth_deg));
             const double wall_dist = map.raycastStaticWallDist(
-                Point2M{pose_.x_m, pose_.y_m}, pose_.sensor_yaw_rad);
+                Point2M{pose_.x_m, pose_.y_m}, obs_yaw);
             if (horiz_m <= config_.dynamic_obs_trigger_dist_m && horiz_m < wall_dist - 0.45) {
                 out.detected_dynamic_obstacle = DetectedObstacle{
-                    pose_.x_m + horiz_m * std::cos(pose_.sensor_yaw_rad),
-                    pose_.y_m + horiz_m * std::sin(pose_.sensor_yaw_rad),
+                    pose_.x_m + horiz_m * std::cos(obs_yaw),
+                    pose_.y_m + horiz_m * std::sin(obs_yaw),
                     horiz_m
                 };
             }
         }
+        return updated;
     }
 
     void normalizeWeights() {
@@ -1016,10 +1129,10 @@ private:
             Particle c = particles_[idx];
             c.weight = step;
             c.alive = true;
-            // Mild Liu-West roughening jitter only if target cell remains safely traversable
+            // Mild Liu-West roughening jitter only if target cell remains statically traversable
             const double jx = c.x_m + rough_xy(rng_);
             const double jy = c.y_m + rough_xy(rng_);
-            if (map.isTraversable(jx, jy)) {
+            if (isStaticallyTraversable(map, jx, jy)) {
                 c.x_m = jx;
                 c.y_m = jy;
             }
@@ -1032,10 +1145,10 @@ private:
     void reDisperseAroundSafePose(double sx, double sy, double syaw, const IGridMapEngine& map) {
         const size_t n = particles_.size();
         const double w0 = 1.0 / static_cast<double>(n);
-        std::normal_distribution<double> n_xy(0.0, 0.22);
-        std::normal_distribution<double> n_yaw(0.0, DegToRad(8.0));
-        std::normal_distribution<double> n_scale(1.0, 0.08);
-        std::normal_distribution<double> n_bias(0.0, 0.015);
+        std::normal_distribution<double> n_xy(0.0, 0.08);
+        std::normal_distribution<double> n_yaw(0.0, DegToRad(4.0));
+        std::normal_distribution<double> n_scale(1.0, 0.06);
+        std::normal_distribution<double> n_bias(0.0, 0.010);
 
         for (auto& p : particles_) {
             double px = sx;
@@ -1043,7 +1156,7 @@ private:
             for (int tries = 0; tries < 6; ++tries) {
                 const double tx = sx + n_xy(rng_);
                 const double ty = sy + n_xy(rng_);
-                if (map.isTraversable(tx, ty)) {
+                if (isStaticallyTraversable(map, tx, ty)) {
                     px = tx;
                     py = ty;
                     break;
@@ -1094,9 +1207,22 @@ private:
             var_yaw += p.weight * (dyaw * dyaw);
         }
 
-        // Wall-safe posterior guard: if bimodal mean lands inside an obstacle, use local cluster around MAP particle
-        if (!map.isTraversable(mx, my)) {
-            const auto& anchor = particles_[best_i];
+        // Wall-safe posterior guard: if bimodal mean lands inside a static obstacle (e.g. split around a central table),
+        // pick the statically traversable cluster closest to the previous pose rather than jumping to an arbitrary outlier.
+        if (!isStaticallyTraversable(map, mx, my)) {
+            size_t anchor_i = best_i;
+            double best_score = -1.0;
+            for (size_t i = 0; i < particles_.size(); ++i) {
+                const auto& p = particles_[i];
+                if (!p.alive || !isStaticallyTraversable(map, p.x_m, p.y_m)) continue;
+                const double dist = std::hypot(p.x_m - pose_.x_m, p.y_m - pose_.y_m);
+                const double score = p.weight * std::exp(-0.5 * (dist / 0.65) * (dist / 0.65));
+                if (score > best_score) {
+                    best_score = score;
+                    anchor_i = i;
+                }
+            }
+            const auto& anchor = particles_[anchor_i];
             double cx = 0.0, cy = 0.0, cw = 0.0;
             for (const auto& p : particles_) {
                 if (!p.alive) continue;
@@ -1106,7 +1232,7 @@ private:
                     cw += p.weight;
                 }
             }
-            if (cw > 1e-9 && map.isTraversable(cx / cw, cy / cw)) {
+            if (cw > 1e-9 && isStaticallyTraversable(map, cx / cw, cy / cw)) {
                 mx = cx / cw;
                 my = cy / cw;
             } else {
@@ -1117,8 +1243,20 @@ private:
 
         pose_.x_m = mx;
         pose_.y_m = my;
-        pose_.walk_yaw_rad = myaw;
-        pose_.sensor_yaw_rad = myaw;
+        const bool unaligned_open_mode =
+            (config_.radar_mount_mode == RadarMountMode::IndependentUnaligned) ||
+            (prev_imu_source_ == ImuSource::AndroidPhoneImu);
+        if (unaligned_open_mode) {
+            // In standalone open-room mode without aligned wall-ranging radar, keep heading tightly anchored
+            // to the real physical IMU heading so particle wall-grazing cannot yank the user's arrow sideways.
+            const double yaw_corr = std::clamp(WrapToPi(myaw - pose_.sensor_yaw_rad), -DegToRad(3.0), DegToRad(3.0));
+            const double damped_yaw = WrapToPi(pose_.sensor_yaw_rad + 0.35 * yaw_corr);
+            pose_.walk_yaw_rad = damped_yaw;
+            pose_.sensor_yaw_rad = damped_yaw;
+        } else {
+            pose_.walk_yaw_rad = myaw;
+            pose_.sensor_yaw_rad = myaw;
+        }
         pose_.pos_std_m = std::sqrt(std::max(0.0, var_xy));
         pose_.yaw_std_deg = RadToDeg(std::sqrt(std::max(0.0, var_yaw)));
         pose_.estimated_stride_scale = m_scale;
@@ -1132,11 +1270,30 @@ private:
             pose_.y_m + step_len_m * std::sin(pose_.walk_yaw_rad)
         };
 
-        if (map.isTraversable(cand_pt.x_m, cand_pt.y_m) &&
+        if (isStaticallyTraversable(map, cand_pt.x_m, cand_pt.y_m) &&
             map.isSegmentCollisionFree(prev_pt, cand_pt, /*check_temporal_obs=*/false)) {
             pose_.x_m = cand_pt.x_m;
             pose_.y_m = cand_pt.y_m;
             return;
+        }
+
+        // Tangential wall-sliding: if walking slightly oblique grazes a desk/wall edge, slide smoothly
+        // along the open aisle instead of locking the user's dot dead in place!
+        for (double deg : {20.0, -20.0, 35.0, -35.0, 50.0, -50.0, 65.0, -65.0}) {
+            const double delta = DegToRad(deg);
+            const double proj_len = step_len_m * std::cos(delta);
+            const double slide_ang = WrapToPi(pose_.walk_yaw_rad + delta);
+            const Point2M slide_pt{
+                prev_pt.x_m + proj_len * std::cos(slide_ang),
+                prev_pt.y_m + proj_len * std::sin(slide_ang)
+            };
+            if (isStaticallyTraversable(map, slide_pt.x_m, slide_pt.y_m) &&
+                map.isSegmentCollisionFree(prev_pt, slide_pt, /*check_temporal_obs=*/false)) {
+                pose_.x_m = slide_pt.x_m;
+                pose_.y_m = slide_pt.y_m;
+                pose_.map_clamped = true;
+                return;
+            }
         }
 
         Point2M best_pt = prev_pt;
@@ -1145,41 +1302,64 @@ private:
                 prev_pt.x_m + frac * (cand_pt.x_m - prev_pt.x_m),
                 prev_pt.y_m + frac * (cand_pt.y_m - prev_pt.y_m)
             };
-            if (map.isTraversable(try_pt.x_m, try_pt.y_m) &&
+            if (isStaticallyTraversable(map, try_pt.x_m, try_pt.y_m) &&
                 map.isSegmentCollisionFree(prev_pt, try_pt, false)) {
                 best_pt = try_pt;
                 break;
             }
         }
         const Point2M snapped = map.snapToNearestSafePoint(best_pt);
-        if (map.isTraversable(snapped.x_m, snapped.y_m) &&
+        if (isStaticallyTraversable(map, snapped.x_m, snapped.y_m) &&
             map.isSegmentCollisionFree(prev_pt, snapped, false)) {
             pose_.x_m = snapped.x_m;
             pose_.y_m = snapped.y_m;
+        } else {
+            pose_.x_m = best_pt.x_m;
+            pose_.y_m = best_pt.y_m;
         }
         pose_.map_clamped = true;
     }
 
     bool detectLegacyPeakStep(const ImuSample& imu, double& step_len_m) {
-        win_acc_max_ = std::max(win_acc_max_, filtered_acc_);
-        win_acc_min_ = std::min(win_acc_min_, filtered_acc_);
+        const double acc_mag_g = std::sqrt(
+            imu.ax_g * imu.ax_g + imu.ay_g * imu.ay_g + imu.az_g * imu.az_g);
+        if (acc_mag_g < 0.20) {
+            return false;
+        }
+        if (has_last_step_ && imu.timestamp_ms < last_step_ts_ms_) {
+            has_last_step_ = false;
+        }
 
-        // Tuned for real indoor/handheld walking after alpha=0.30 EMA while keeping 0 false steps at rest
-        constexpr double kPeakThresholdG = 0.095;
-        constexpr double kMinPeakToValleyG = 0.15;
-        constexpr uint64_t kMinStepIntervalMs = 280;
+        // Exponentially decay peak/valley envelope toward current signal (tau ~0.8s @ 50Hz)
+        // so an old bump/drop never latches win_acc_min_ forever and triggers ghost steps later.
+        constexpr double kEnvDecay = 0.025;
+        win_acc_max_ = std::max(filtered_acc_, win_acc_max_ + kEnvDecay * (filtered_acc_ - win_acc_max_));
+        win_acc_min_ = std::min(filtered_acc_, win_acc_min_ + kEnvDecay * (filtered_acc_ - win_acc_min_));
+
+        // Calibrated on real waist JY61P walks (S01 walk + slow_walk + stop + turn):
+        // real gentle indoor steps reach +0.06~0.20g peak with -0.015~-0.04g trough.
+        constexpr double kPeakThresholdG = 0.055;
+        constexpr double kMinValleyG = -0.012;
+        constexpr double kMinPeakToValleyG = 0.095;
+        constexpr uint64_t kMinStepIntervalMs = 380;
 
         const bool is_local_peak = (prev1_acc_ > prev2_acc_) && (prev1_acc_ >= filtered_acc_);
         const bool refractory_ok = !has_last_step_ ||
             (imu.timestamp_ms >= last_step_ts_ms_ && (imu.timestamp_ms - last_step_ts_ms_) >= kMinStepIntervalMs);
+        const bool not_turning_or_handling =
+            (std::abs(imu.gz_deg_s) <= 85.0) && (gz_ema_deg_s_ <= 55.0) && (acc_mag_g <= 2.30);
 
         bool triggered = false;
         if (is_local_peak &&
             prev1_acc_ >= kPeakThresholdG &&
+            win_acc_min_ <= kMinValleyG &&
             (win_acc_max_ - win_acc_min_) >= kMinPeakToValleyG &&
-            refractory_ok) {
-            const double span = std::max(0.05, win_acc_max_ - win_acc_min_);
-            step_len_m = std::clamp(config_.weinberg_k * std::pow(span, 0.25), 0.30, 0.90);
+            refractory_ok &&
+            not_turning_or_handling) {
+            // Weinberg formula uses acceleration in m/s^2 (1g = 9.80665 m/s^2); indoor cautious factor 0.92
+            const double span_g = std::max(0.08, win_acc_max_ - win_acc_min_);
+            const double span_mps2 = span_g * 9.80665;
+            step_len_m = std::clamp(config_.weinberg_k * 0.92 * std::pow(span_mps2, 0.25), 0.30, 0.78);
             win_acc_max_ = filtered_acc_;
             win_acc_min_ = filtered_acc_;
             triggered = true;
@@ -1347,12 +1527,13 @@ private:
         out.radar_horiz_dist_m = horiz_m;
 
         if (validity == RadarValidity::ValidObstacle) {
+            const double obs_yaw = WrapToPi(pose_.sensor_yaw_rad - DegToRad(radar.azimuth_deg));
             const double wall_dist = map.raycastStaticWallDist(
-                Point2M{pose_.x_m, pose_.y_m}, pose_.sensor_yaw_rad);
+                Point2M{pose_.x_m, pose_.y_m}, obs_yaw);
             if (horiz_m <= config_.dynamic_obs_trigger_dist_m && horiz_m < wall_dist - 0.45) {
                 out.detected_dynamic_obstacle = DetectedObstacle{
-                    pose_.x_m + horiz_m * std::cos(pose_.sensor_yaw_rad),
-                    pose_.y_m + horiz_m * std::sin(pose_.sensor_yaw_rad),
+                    pose_.x_m + horiz_m * std::cos(obs_yaw),
+                    pose_.y_m + horiz_m * std::sin(obs_yaw),
                     horiz_m
                 };
             }
@@ -1363,9 +1544,11 @@ private:
     PoseEstimate pose_;
     double yaw_offset_rad_{0.0};
     double prev_raw_yaw_deg_{0.0};
+    double calibrated_raw_yaw_deg_{0.0};
     bool align_yaw_on_next_imu_{false};
     bool has_prev_imu_{false};
     uint64_t prev_imu_ts_ms_{0};
+    ImuSource prev_imu_source_{ImuSource::CaneExternalImu};
 
     double gyro_z_bias_deg_s_{0.0};
     uint64_t stationary_ms_{0};
@@ -1373,11 +1556,13 @@ private:
     double gravity_mag_g_{1.0};
 
     bool has_prev_acc_{false};
+    double filtered_acc_stage1_{0.0};
     double filtered_acc_{0.0};
     double prev1_acc_{0.0};
     double prev2_acc_{0.0};
     double win_acc_max_{0.0};
     double win_acc_min_{0.0};
+    double gz_ema_deg_s_{0.0};
     uint64_t last_step_ts_ms_{0};
     bool has_last_step_{false};
     uint64_t last_android_step_ts_ms_{0};

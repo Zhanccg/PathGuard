@@ -281,7 +281,8 @@ struct AlgorithmConfig {
     double inflation_cost_radius_m{0.55};
     double radar_mount_pitch_offset_deg{42.0};
     double dynamic_obs_trigger_dist_m{1.80};
-    uint64_t temporal_obs_ttl_ms{15000};
+    uint64_t temporal_obs_ttl_ms{5000};
+    double temporal_obs_cluster_radius_m{0.40};  ///< 临时障碍聚类合并半径（米）：避免雷达碎片把走廊堵死
     // v2.2 安装姿态与计步源配置
     RadarMountMode radar_mount_mode{RadarMountMode::CanePitchCompensated};
     double waist_radar_pitch_offset_deg{0.0};

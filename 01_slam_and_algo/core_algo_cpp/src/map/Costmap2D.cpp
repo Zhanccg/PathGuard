@@ -166,11 +166,37 @@ public:
     void upsertTemporalObstacle(double x_m, double y_m, uint64_t now_ms) override {
         const GridIndex g = worldToGrid(x_m, y_m);
         if (g.col < 0 || g.col >= meta_.width_px || g.row < 0 || g.row >= meta_.height_px) return;
+        const double merge_r = std::max(0.0, config_.temporal_obs_cluster_radius_m);
+        const double merge_r2 = merge_r * merge_r;
+
+        TempObsRecord* nearest = nullptr;
+        double best_d2 = std::numeric_limits<double>::infinity();
         for (auto& rec : temporal_obs_) {
-            if (rec.col == g.col && rec.row == g.row) {
-                rec.last_seen_ms = now_ms;
-                return;
+            const double dx = rec.x_m - x_m;
+            const double dy = rec.y_m - y_m;
+            const double d2 = dx * dx + dy * dy;
+            const bool same_cell = (rec.col == g.col && rec.row == g.row);
+            if ((same_cell || d2 < merge_r2) && d2 < best_d2) {
+                best_d2 = d2;
+                nearest = &rec;
             }
+        }
+        if (nearest != nullptr) {
+            nearest->last_seen_ms = now_ms;
+            const double new_x = 0.7 * nearest->x_m + 0.3 * x_m;
+            const double new_y = 0.7 * nearest->y_m + 0.3 * y_m;
+            const GridIndex ng = worldToGrid(new_x, new_y);
+            if (ng.col >= 0 && ng.col < meta_.width_px && ng.row >= 0 && ng.row < meta_.height_px) {
+                const bool cell_moved = (ng.col != nearest->col || ng.row != nearest->row);
+                nearest->x_m = new_x;
+                nearest->y_m = new_y;
+                nearest->col = ng.col;
+                nearest->row = ng.row;
+                if (cell_moved) {
+                    rebuildTemporalInflation();
+                }
+            }
+            return;
         }
         temporal_obs_.push_back(TempObsRecord{g.col, g.row, x_m, y_m, 1.0, now_ms});
         inflateObstacle(g.col, g.row);
@@ -184,8 +210,7 @@ public:
             }),
             temporal_obs_.end());
         if (temporal_obs_.size() != before) {
-            penalties_ = static_penalties_;
-            for (const auto& obs : temporal_obs_) inflateObstacle(obs.col, obs.row);
+            rebuildTemporalInflation();
         }
     }
 
@@ -209,6 +234,13 @@ private:
         int dr;
         double penalty;
     };
+
+    void rebuildTemporalInflation() {
+        penalties_ = static_penalties_;
+        for (const auto& obs : temporal_obs_) {
+            inflateObstacle(obs.col, obs.row);
+        }
+    }
 
     void inflateObstacle(int col, int row) {
         for (const auto& offset : kernel_) {
