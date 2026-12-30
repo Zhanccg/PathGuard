@@ -62,10 +62,9 @@ Window {
                 }
 
                 Text {
-                    visible: hub.currentUserId.length > 0
-                    text: "用户: " + hub.currentUserLabel + " · 常去地点 " + hub.currentUserPlaceCount
+                    text: "当前用户: " + hub.currentUserLabel
                     color: themeCyan
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     Layout.leftMargin: 10
                 }
 

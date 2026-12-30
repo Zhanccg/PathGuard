@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
 #include <vector>
 #include <memory>
 #include <deque>
@@ -21,6 +22,7 @@ namespace pathguard {
 
 class CaneUdpReceiver;
 class AndroidWsHub;
+class GaitSessionStore;
 
 class DisplayHubController : public QObject {
     Q_OBJECT
@@ -32,6 +34,8 @@ class DisplayHubController : public QObject {
     Q_PROPERTY(double lastStepLengthM READ lastStepLengthM NOTIFY poseChanged)
     Q_PROPERTY(double gaitModelProb READ gaitModelProb NOTIFY gaitTraceChanged)
     Q_PROPERTY(double gaitGzDegS READ gaitGzDegS NOTIFY gaitTraceChanged)
+    Q_PROPERTY(double gaitRawAccelG READ gaitRawAccelG NOTIFY gaitTraceChanged)
+    Q_PROPERTY(double gaitCleanAccelG READ gaitCleanAccelG NOTIFY gaitTraceChanged)
     Q_PROPERTY(double gaitGateThreshold READ gaitGateThreshold CONSTANT)
     Q_PROPERTY(double canePacketRateHz READ canePacketRateHz NOTIFY caneTelemetryChanged)
     Q_PROPERTY(double caneThroughputKBps READ caneThroughputKBps NOTIFY caneTelemetryChanged)
@@ -78,6 +82,7 @@ class DisplayHubController : public QObject {
 
 public:
     explicit DisplayHubController(QObject* parent = nullptr);
+    ~DisplayHubController() override;
 
     bool caneOnline() const { return cane_online_; }
     bool androidOnline() const { return android_online_; }
@@ -87,6 +92,8 @@ public:
     double lastStepLengthM() const { return last_step_length_m_; }
     double gaitModelProb() const { return gait_model_prob_; }
     double gaitGzDegS() const { return gait_gz_deg_s_; }
+    double gaitRawAccelG() const { return imu_accel_g_; }
+    double gaitCleanAccelG() const { return gait_clean_accel_g_; }
     double gaitGateThreshold() const;
     double canePacketRateHz() const;
     double caneThroughputKBps() const;
@@ -141,6 +148,13 @@ public:
     Q_INVOKABLE void pauseNav();
     Q_INVOKABLE void triggerEmergency();
 
+    // 步态长期存储接口（SQLite gait_sessions 表）
+    Q_INVOKABLE QVariantList recentGaitSessions(int limit) const;
+    Q_INVOKABLE QVariantList userGaitSessions(const QString& userId, int limit) const;
+    Q_INVOKABLE QVariantMap currentGaitSummary() const;
+    Q_INVOKABLE QVariantMap userGaitSummary(const QString& userId) const;
+    Q_INVOKABLE QString gaitDatabasePath() const;
+
 signals:
     void statusChanged();
     void poseChanged();
@@ -151,6 +165,7 @@ signals:
     void caneTelemetryChanged();
     void radarChanged();
     void userChanged();
+    void gaitHistoryChanged();
 
 private slots:
     void onCanePacket(bool hasImu,
@@ -180,6 +195,11 @@ private:
                        const BoardGaitPacket& board = {});
     void setBoardGaitActive(bool active);
     void speakStepGuidance(const GuidanceOutput& guidance);
+    QString resolvedGaitUserId(const QString& explicitUserId = QString()) const;
+    void beginGaitSession(const QString& goalName);
+    void endGaitSession(const QString& reason);
+    void accumulateGaitActivity(qint64 nowMs);
+    void recordGaitStep(double stepLenM, qint64 stepMs);
     void rebuildPlannedPath();
     void rebuildTempObstacleList();
     void addTempObstacle(double x, double y, uint64_t nowMs, bool confirmed = false);
@@ -231,6 +251,7 @@ private:
     bool spoken_with_steps_{false};
     double gait_model_prob_{0.0};
     double gait_gz_deg_s_{0.0};
+    double gait_clean_accel_g_{-1.0};
     bool has_radar_mount_override_{false};
     RadarMountMode radar_mount_override_{RadarMountMode::IndependentUnaligned};
     int alert_level_{0}; // 0安全 /1注意 /2绕行重规划 /3紧急停步
@@ -284,5 +305,25 @@ private:
     QString current_user_id_;
     QString current_user_name_;
     int current_user_place_count_{0};
+
+    // 步态长期存储：导航会话级统计（SQLite）
+    struct GaitSessionAccumulator {
+        bool active{false};
+        QString userId;
+        QString sceneId;
+        QString goalName;
+        qint64 startedAtMs{0};
+        qint64 lastFrameMs{0};
+        int stepCount{0};
+        int stepLengthCount{0};
+        double stepLengthSumM{0.0};
+        double stepLengthSqSumM{0.0};
+        double distanceM{0.0};
+        qint64 firstStepMs{0};
+        qint64 lastStepMs{0};
+        QMap<QString, qint64> activityMs;
+    };
+    std::unique_ptr<GaitSessionStore> gait_store_;
+    GaitSessionAccumulator gait_session_;
 };
 }  // namespace pathguard

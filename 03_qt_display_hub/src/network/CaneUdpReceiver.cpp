@@ -12,6 +12,7 @@ namespace {
 
 BoardGaitPacket parseBoardGait(const QJsonObject& o, bool hasImu) {
     BoardGaitPacket gait;
+    gait.clean_a = o.value("clean_a").toDouble(-1.0);
     gait.present = o.contains("step_ts") || o.contains("step_span");
     if (!gait.present || !hasImu) return gait;
     const auto readU32 = [&](const char* key, uint32_t& value) {

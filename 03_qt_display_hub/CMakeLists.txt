@@ -8,7 +8,7 @@ if(NOT DEFINED CMAKE_PREFIX_PATH OR CMAKE_PREFIX_PATH STREQUAL "")
         list(APPEND CMAKE_PREFIX_PATH "/home/pegasus/Qt/6.12.1/gcc_64")
     endif()
 endif()
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Quick3D Network WebSockets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Quick3D Network WebSockets Sql)
 qt_standard_project_setup()
 
 qt_add_executable(PathGuardHub
@@ -19,6 +19,7 @@ qt_add_executable(PathGuardHub
     src/render/MapQuickItem.cpp
     src/render/PointCloudGeometry.cpp
     src/gait/GaitInferencer.cpp
+    src/storage/GaitSessionStore.cpp
 )
 
 qt_add_qml_module(PathGuardHub
@@ -50,6 +51,7 @@ target_link_libraries(PathGuardHub PRIVATE
     Qt6::Quick3D
     Qt6::Network
     Qt6::WebSockets
+    Qt6::Sql
 )
 
 # 可选 ONNX Runtime 步态模型推理（未找到时自动回退到传统波峰计步）

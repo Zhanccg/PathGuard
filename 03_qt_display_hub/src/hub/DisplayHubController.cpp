@@ -1,6 +1,7 @@
 #include "hub/DisplayHubController.h"
 #include "network/CaneUdpReceiver.h"
 #include "network/AndroidWsHub.h"
+#include "storage/GaitSessionStore.h"
 
 #include <QBuffer>
 #include <QDateTime>
@@ -250,11 +251,24 @@ DisplayHubController::DisplayHubController(QObject* parent)
     }
     loc_engine_->updateConfig(cfg_);
 
+    gait_store_ = std::make_unique<GaitSessionStore>(
+        userDataDir() + QStringLiteral("/pathguard.db"));
+    if (!gait_store_->isOpen()) {
+        qWarning() << "gait store open failed:" << gait_store_->dbPath()
+                   << gait_store_->lastError();
+    }
+
     auto* nav_timer = new QTimer(this);
     nav_timer->setInterval(100); // 契约 04 常规 10Hz
     connect(nav_timer, &QTimer::timeout,
             this, &DisplayHubController::onNavStateTimer);
     nav_timer->start();
+}
+
+DisplayHubController::~DisplayHubController() {
+    if (gait_session_.active) {
+        endGaitSession(QStringLiteral("controller_shutdown"));
+    }
 }
 
 void DisplayHubController::bindNetwork(CaneUdpReceiver* cane,
@@ -320,10 +334,14 @@ void DisplayHubController::onAndroidUserSync(const QString& action,
     if (action == QStringLiteral("delete")) {
         if (QFile::exists(filePath)) QFile::remove(filePath);
         if (current_user_id_ == uid) {
+            if (gait_session_.active && gait_session_.userId == uid) {
+                endGaitSession(QStringLiteral("user_deleted"));
+            }
             current_user_id_.clear();
             current_user_name_.clear();
             current_user_place_count_ = 0;
             emit userChanged();
+            emit gaitHistoryChanged();
         }
         if (android_ws_) {
             android_ws_->sendUserSyncAck(uid, true, 0,
@@ -376,16 +394,141 @@ void DisplayHubController::onAndroidUserSync(const QString& action,
 
     const QString nickname = record.value("nickname").toString();
     const QString username = record.value("username").toString();
+    const bool switchedUser = gait_session_.active && gait_session_.userId != uid;
     current_user_id_ = uid;
     current_user_name_ = !nickname.isEmpty() ? nickname
                        : (!username.isEmpty() ? username : uid);
     current_user_place_count_ = record.value("places").toArray().size();
+    if (switchedUser) {
+        endGaitSession(QStringLiteral("user_changed"));
+        if (has_goal_ && nav_status_ != QStringLiteral("arrived") &&
+            nav_status_ != QStringLiteral("idle")) {
+            beginGaitSession(goal_name_);
+        }
+    }
     emit userChanged();
+    emit gaitHistoryChanged();
     if (android_ws_) {
         android_ws_->sendUserSyncAck(uid, true, current_user_place_count_, savedAt);
     }
     qInfo() << "user_sync: saved" << filePath
             << "places=" << current_user_place_count_;
+}
+
+// ---------------- 步态长期存储（导航会话级） ----------------
+
+QString DisplayHubController::resolvedGaitUserId(const QString& explicitUserId) const {
+    if (!explicitUserId.trimmed().isEmpty()) return explicitUserId.trimmed();
+    return current_user_id_.isEmpty() ? QStringLiteral("__default__") : current_user_id_;
+}
+
+void DisplayHubController::beginGaitSession(const QString& goalName) {
+    gait_session_ = GaitSessionAccumulator{};
+    gait_session_.active = true;
+    gait_session_.userId = resolvedGaitUserId();
+    gait_session_.sceneId = scene_id_;
+    gait_session_.goalName = goalName;
+    gait_session_.startedAtMs = QDateTime::currentMSecsSinceEpoch();
+    gait_session_.lastFrameMs = gait_session_.startedAtMs;
+}
+
+void DisplayHubController::endGaitSession(const QString& reason) {
+    if (!gait_session_.active) return;
+    const qint64 endedAt = QDateTime::currentMSecsSinceEpoch();
+
+    if (gait_session_.stepCount > 0 && gait_store_ && gait_store_->isOpen()) {
+        GaitSessionRecord rec;
+        rec.userId = gait_session_.userId;
+        rec.sceneId = gait_session_.sceneId;
+        rec.goalName = gait_session_.goalName;
+        rec.startedAtMs = gait_session_.startedAtMs;
+        rec.endedAtMs = endedAt;
+        rec.durationMs = std::max<qint64>(0, endedAt - gait_session_.startedAtMs);
+        rec.stepCount = gait_session_.stepCount;
+        rec.distanceM = gait_session_.distanceM;
+        rec.hasStepLength = gait_session_.stepLengthCount > 0;
+        if (rec.hasStepLength) {
+            const double n = static_cast<double>(gait_session_.stepLengthCount);
+            rec.stepLengthMeanM = gait_session_.stepLengthSumM / n;
+            const double variance = std::max(
+                0.0, gait_session_.stepLengthSqSumM / n -
+                     rec.stepLengthMeanM * rec.stepLengthMeanM);
+            rec.stepLengthStdM = std::sqrt(variance);
+        }
+        if (gait_session_.stepCount >= 2 &&
+            gait_session_.lastStepMs > gait_session_.firstStepMs) {
+            const double spanMin =
+                (gait_session_.lastStepMs - gait_session_.firstStepMs) / 60000.0;
+            if (spanMin > 1e-6) {
+                rec.cadenceSpm = (gait_session_.stepCount - 1) / spanMin;
+                rec.hasCadence = true;
+            }
+        }
+        QJsonObject activity;
+        for (auto it = gait_session_.activityMs.cbegin();
+             it != gait_session_.activityMs.cend(); ++it) {
+            activity[it.key()] = static_cast<double>(it.value());
+        }
+        rec.activityMs = activity;
+        rec.endReason = reason;
+
+        qint64 id = -1;
+        if (gait_store_->insertSession(rec, &id)) {
+            qInfo() << "gait session saved:" << rec.userId
+                    << "id=" << id << "steps=" << rec.stepCount
+                    << "meanStepLen=" << rec.stepLengthMeanM
+                    << "cadence=" << rec.cadenceSpm
+                    << "reason=" << reason;
+            emit gaitHistoryChanged();
+        } else {
+            qWarning() << "gait session save failed:" << gait_store_->lastError();
+        }
+    }
+    gait_session_ = GaitSessionAccumulator{};
+}
+
+void DisplayHubController::accumulateGaitActivity(qint64 nowMs) {
+    if (!gait_session_.active) return;
+    const qint64 dt = nowMs - gait_session_.lastFrameMs;
+    gait_session_.lastFrameMs = nowMs;
+    if (dt <= 0 || dt > 1000) return;
+    const QString key = QString::fromLatin1(gaitActivityName(current_activity_));
+    gait_session_.activityMs[key] += dt;
+}
+
+void DisplayHubController::recordGaitStep(double stepLenM, qint64 stepMs) {
+    if (!gait_session_.active) return;
+    ++gait_session_.stepCount;
+    if (gait_session_.stepCount == 1) gait_session_.firstStepMs = stepMs;
+    gait_session_.lastStepMs = stepMs;
+    if (std::isfinite(stepLenM) && stepLenM >= 0.05 && stepLenM <= 2.0) {
+        ++gait_session_.stepLengthCount;
+        gait_session_.stepLengthSumM += stepLenM;
+        gait_session_.stepLengthSqSumM += stepLenM * stepLenM;
+        gait_session_.distanceM += stepLenM;
+    }
+}
+
+QVariantList DisplayHubController::recentGaitSessions(int limit) const {
+    return userGaitSessions(resolvedGaitUserId(), limit);
+}
+
+QVariantList DisplayHubController::userGaitSessions(const QString& userId, int limit) const {
+    if (!gait_store_ || !gait_store_->isOpen()) return {};
+    return gait_store_->recentSessions(resolvedGaitUserId(userId), limit);
+}
+
+QVariantMap DisplayHubController::currentGaitSummary() const {
+    return userGaitSummary(resolvedGaitUserId());
+}
+
+QVariantMap DisplayHubController::userGaitSummary(const QString& userId) const {
+    if (!gait_store_ || !gait_store_->isOpen()) return {};
+    return gait_store_->summary(resolvedGaitUserId(userId));
+}
+
+QString DisplayHubController::gaitDatabasePath() const {
+    return gait_store_ ? gait_store_->dbPath() : QString();
 }
 
 double DisplayHubController::canePacketRateHz() const {
@@ -434,6 +577,7 @@ QString DisplayHubController::radarValidityText() const {
 // ---------------- 契约 01：场景加载 ----------------
 
 void DisplayHubController::resetSceneState() {
+    endGaitSession(QStringLiteral("scene_reset"));
     map_engine_->clearTemporalObstacles();
     temp_obstacle_records_.clear();
     temp_obstacles_.clear();
@@ -452,6 +596,7 @@ void DisplayHubController::resetSceneState() {
     tts_speak_now_ = false;
     gait_model_prob_ = 0.0;
     gait_gz_deg_s_ = 0.0;
+    gait_clean_accel_g_ = -1.0;
     radar_dist_m_ = 9.99;
     radar_azimuth_deg_ = 0.0;
     radar_validity_ = RadarValidity::InvalidTimeoutOrNoData;
@@ -632,6 +777,7 @@ void DisplayHubController::applyCalibration(double xM, double yM,
     recent_step_lengths_m_.clear();
     spoken_waypoint_.reset();
     gait_model_prob_ = 0.0;
+    gait_clean_accel_g_ = -1.0;
     loc_engine_->resetAndCalibrate(xM, yM, yawRad, last_imu_yaw_deg_);
     pose_ = loc_engine_->currentPose();
     step_count_ = static_cast<int>(pose_.step_count);
@@ -671,6 +817,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
 
     // Step 2: 融合定位 + 雷达转临时障碍判别
     LocalizationOutput loc;
+    double stepLenForStats = 0.0;
     if (board_gait_active_ || gait_model_active_) {
         GaitModelOutput gaitOut;
         if (board_gait_active_) {
@@ -682,6 +829,7 @@ void DisplayHubController::processSensor(const ImuSample& imu,
         loc = loc_engine_->updateWithGait(imu, radar, gaitOut, *map_engine_);
         if (loc.step_detected) {
             last_step_length_m_ = gaitOut.estimated_step_length_m;
+            stepLenForStats = last_step_length_m_;
             if (last_step_length_m_ >= 0.20 && last_step_length_m_ <= 0.95) {
                 recent_step_lengths_m_.push_back(last_step_length_m_);
                 if (recent_step_lengths_m_.size() > 5) recent_step_lengths_m_.pop_front();
@@ -690,9 +838,15 @@ void DisplayHubController::processSensor(const ImuSample& imu,
         gait_model_prob_ = gaitOut.stream_valid ? gaitOut.step_prob : 0.0;
     } else {
         loc = loc_engine_->update(imu, radar, *map_engine_);
+        if (loc.step_detected) {
+            const double d = std::hypot(loc.pose.x_m - pose_.x_m,
+                                        loc.pose.y_m - pose_.y_m);
+            if (d >= 0.05 && d <= 2.0) stepLenForStats = d;
+        }
         gait_model_prob_ = 0.0;
     }
     gait_gz_deg_s_ = imu.gz_deg_s;
+    gait_clean_accel_g_ = board.clean_a;
     pose_ = loc.pose;
     filtered_accel_g_ = loc.filtered_accel_mag_g;
     imu_accel_g_ = std::sqrt(imu.ax_g * imu.ax_g +
@@ -705,6 +859,12 @@ void DisplayHubController::processSensor(const ImuSample& imu,
     current_activity_ = loc.current_activity;
     step_detected_ = loc.step_detected;
     map_clamped_ = pose_.map_clamped;
+
+    if (gait_session_.active) {
+        const qint64 wallMs = static_cast<qint64>(nowMs);
+        accumulateGaitActivity(wallMs);
+        if (loc.step_detected) recordGaitStep(stepLenForStats, wallMs);
+    }
 
     // 雷达距离与可选方位
     radar_dist_m_ = (radar.dist_cm >= 900) ? 9.99 : (radar.dist_cm / 100.0);
@@ -919,6 +1079,9 @@ void DisplayHubController::onTtsReport(const QString& text,
 
 void DisplayHubController::startNavTo(double xM, double yM,
                                       const QString& goalName) {
+    if (gait_session_.active) {
+        endGaitSession(QStringLiteral("new_goal"));
+    }
     goal_x_m_ = xM;
     goal_y_m_ = yM;
     goal_name_ = goalName;
@@ -938,6 +1101,7 @@ void DisplayHubController::startNavTo(double xM, double yM,
         publishNavState(true);
         return;
     }
+    beginGaitSession(goalName);
     activeWaypoints_ = res.pruned_waypoints;
     rebuildPlannedPath();
 
@@ -952,6 +1116,7 @@ void DisplayHubController::startNavTo(double xM, double yM,
 }
 
 void DisplayHubController::pauseNav() {
+    endGaitSession(QStringLiteral("cancelled"));
     has_goal_ = false;
     goal_name_.clear();
     activeWaypoints_.clear();
@@ -1124,6 +1289,7 @@ void DisplayHubController::publishNavState(bool immediate) {
     if (has_goal_ && !activeWaypoints_.empty() && !nav_paused_ && alert_level_ == 0 && remain < 0.35 &&
         nav_status_ != QStringLiteral("arrived")) {
         nav_status_ = QStringLiteral("arrived");
+        endGaitSession(QStringLiteral("arrived"));
         setTtsEvent(QStringLiteral("已到达目的地"),
                     QStringLiteral("normal"), true);
         emit navChanged();

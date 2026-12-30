@@ -12,6 +12,7 @@ struct BoardGaitPacket {
     uint32_t steps{0};
     uint32_t step_ms{0};
     double span_g{0};
+    double clean_a{-1.0};
 };
 
 // The board reports a binary moving flag. No activity prior is available here.
